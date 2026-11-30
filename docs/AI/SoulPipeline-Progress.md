@@ -12,8 +12,8 @@
 - 런타임: CameraRig, Avatar, BossApproachSlash, WeaponHitbox3D, Bootstrap, FallbackFactory, GroundGravity, DummyHealth, TrashMob
 - KinemIQ CC0 휴머노이드 FBX + Prefab(`SoulPlayerHumanoid` / `SoulBossHumanoid`, 손 `hand_r` 히트박스)
 - 진입: 로비 도감탭/F6, Esc→로비, CombatUI `테스트/SoulArena3D 로드`
-- 플레이어/보스/잡몹 MainScene 스프라이트 스킨
-- 본게임 정면 뼈대: `SoulPlayerBoneRigSkin` + Walk Inspector 튜닝
+- 플레이어/보스/잡몹: 방향별 대기 1장 뼈대. 보스 손 히트·잡몹 접촉 판정은 유지
+- 본게임 뼈대: 8방향 대기 1장(`SoulPlayerBoneRigSkin`). 정면만 손 소켓 지팡이. 대시·패링은 원본 프레임
 - 비스트 보스 Idle east/west 배 실루엣 정리(8 PNG)
 - F2 원근 확인 뷰(기본 직교 유지)
 
@@ -34,7 +34,7 @@ MainScene·BeastZombie 2D+바닥 VFX 유지. MotionBossPrototype=조기토이. p
 
 ## 다음 할 일
 1. 육안: 뼈대 걷기(F5), Idle 좌·우 배. 필요 시 대각 Idle도 정리
-2. 뼈대 다방향(아트·손 소켓 좌표 확정 후)
+2. 8방향 뼈대 육안. 정면 외 손 소켓·가려진 부위 레이어는 아직 없음
 3. Mixamo/야수좀비 Prefab 계약 교체
 4. BossEncounter → Soul 보스 치환(합류 범위 합의 후)
 5. 공격 판정↔지팡이 타이밍·페이즈2 기믹은 기획 확정 전 보류

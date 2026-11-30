@@ -472,6 +472,7 @@ public sealed class SoulPipelinePlayProbe : MonoBehaviour
         Vector3 bottom = body.transform.position + body.transform.up * (body.sprite.bounds.min.y * body.transform.lossyScale.y);
         Expect(Mathf.Abs(bottom.y - bossGo.transform.position.y) < 0.05f, "스프라이트 하단(루트 기준)=" + (bottom.y - bossGo.transform.position.y).ToString("0.00"));
         Expect(Vector2.Distance(skin.Facing, Vector2.left) < 0.01f, "플레이어(왼쪽)를 바라봄 Facing" + skin.Facing.ToString("0") + " sprite=" + body.sprite.name);
+        Expect(skin.Bones != null && skin.Bones.Active && !body.enabled && skin.Bones.DirectionName == "West", "보이는 몸은 서쪽 대기 1장 뼈대");
         Expect(anim.GetCurrentAnimatorStateInfo(0).IsName("BossIdle"), "AI 정지 → BossIdle");
 
         // 배치 모드는 프레임이 매우 빨라 게임 시간이 거의 흐르지 않는다. 1/60초 고정 스텝으로 진행.
@@ -479,6 +480,8 @@ public sealed class SoulPipelinePlayProbe : MonoBehaviour
         boss.enabled = true;
         bool sawWalk = false;
         bool sawSwipe = false;
+        bool boneWalk = false;
+        bool boneAttack = false;
         float tintB = 1f;
         float impactGap = -1f;
         string swipeState = "";
@@ -494,6 +497,8 @@ public sealed class SoulPipelinePlayProbe : MonoBehaviour
             frames++;
             var info = anim.GetCurrentAnimatorStateInfo(0);
             if (info.IsName("BossWalk")) sawWalk = true;
+            if (skin.Bones != null && skin.Bones.Active && skin.Bones.CurrentMotion == SoulPlayerBoneRig.Motion.Walk) boneWalk = true;
+            if (skin.Bones != null && boss.IsWindup && skin.Bones.CurrentMotion == SoulPlayerBoneRig.Motion.Attack) boneAttack = true;
             if (boss.IsWindup) windupFrames++;
             minDistance = Mathf.Min(minDistance, Vector3.Distance(Flat(bossGo.transform.position), Flat(playerGo.transform.position)));
             if (boss.IsWindup && !string.IsNullOrEmpty(skin.LastAttackState))
@@ -513,6 +518,8 @@ public sealed class SoulPipelinePlayProbe : MonoBehaviour
         }
 
         Expect(sawWalk, "추격 → BossWalk (최소거리 " + minDistance.ToString("0.00") + ", 윈드업 프레임 " + windupFrames + ", 보스y " + bossGo.transform.position.y.ToString("0.00") + ")");
+        Expect(boneWalk, "추격 중 뼈대 = 걷기");
+        Expect(boneAttack, "윈드업 중 뼈대 = 휘두르기");
         Expect(sawSwipe, "윈드업 → " + swipeState + " (방향별 휘두르기), 재생 속도 x" + swipeSpeed.ToString("0.00"));
         Expect(tintB < 0.85f, "윈드업 틴트가 스프라이트에 적용 b=" + tintB.ToString("0.00"));
         Expect(impactGap >= -0.12f && impactGap <= 0.12f,
@@ -588,20 +595,25 @@ public sealed class SoulPipelinePlayProbe : MonoBehaviour
         Vector3 bottom = body.transform.position + body.transform.up * (body.sprite.bounds.min.y * body.transform.lossyScale.y);
         Expect(Mathf.Abs(bottom.y - mobGo.transform.position.y) < 0.1f, "스프라이트 하단(루트 기준)=" + (bottom.y - mobGo.transform.position.y).ToString("0.00"));
         Expect(Vector2.Distance(skin.Facing, Vector2.down) < 0.01f, "플레이어(화면 아래)를 바라봄 Facing" + skin.Facing.ToString("0") + " sprite=" + body.sprite.name);
+        Expect(skin.Bones != null && skin.Bones.Active && !body.enabled && skin.Bones.DirectionName == "South", "보이는 몸은 남쪽 대기 1장 뼈대");
 
         Time.captureFramerate = 60;
         bool sawMove = false;
+        bool boneWalk = false;
         for (int i = 0; i < 40; i++)
         {
             yield return null;
             if (anim.GetCurrentAnimatorStateInfo(0).IsName("ZombieMove")) sawMove = true;
+            if (skin.Bones != null && skin.Bones.CurrentMotion == SoulPlayerBoneRig.Motion.Walk) boneWalk = true;
         }
         Expect(sawMove, "추적 → ZombieMove, sprite=" + body.sprite.name);
+        Expect(boneWalk && !body.enabled, "추적 중 뼈대 = 걷기");
 
         var mob = mobGo.GetComponent<SoulArenaTrashMob>();
         mob.enabled = false;
         for (int i = 0; i < 20; i++) yield return null;
         Expect(anim.GetCurrentAnimatorStateInfo(0).IsName("ZombieIdle"), "멈춤 → ZombieIdle");
+        Expect(skin.Bones != null && skin.Bones.CurrentMotion == SoulPlayerBoneRig.Motion.Idle, "멈춤 중 뼈대 = 대기");
 
         mobGo.GetComponent<SoulArenaDummyHealth>().TakeDamage(1f);
         yield return null;
@@ -836,15 +848,23 @@ public sealed class SoulPipelinePlayProbe : MonoBehaviour
         playerGo.transform.rotation = Quaternion.LookRotation(Vector3.right);
         yield return null;
         yield return null;
-        Expect(!rigSkin.Active && skin.BodyRenderer.enabled && !rig.Skinned.gameObject.activeInHierarchy, "오른쪽 방향: 원본 프레임 애니메이션으로 복귀");
+        Expect(rigSkin.Active && !skin.BodyRenderer.enabled && rigSkin.Rig.DirectionName == "East", "오른쪽: 동쪽 대기 1장 뼈대");
+        Expect(rigSkin.Rig.Bones != null && rigSkin.Rig.Bones.Length == SoulPlayerBoneRig.BoneCount, "동쪽 뼈 11개");
         playerGo.transform.rotation = Quaternion.LookRotation(Vector3.forward);
         yield return null;
         yield return null;
-        Expect(!rigSkin.Active && skin.BodyRenderer.enabled, "위쪽(뒷모습): 원본 프레임 유지");
+        Expect(rigSkin.Active && !skin.BodyRenderer.enabled && rigSkin.Rig.DirectionName == "North", "위쪽(뒷모습): 북쪽 대기 1장 뼈대");
+        var dashField = typeof(SoulPipelineAvatar).GetField("dashRemaining", BindingFlags.Instance | BindingFlags.NonPublic);
+        dashField?.SetValue(avatar, 0.2f);
+        yield return null;
+        Expect(dashField != null && !rigSkin.Active && skin.BodyRenderer.enabled, "대시 중: 원본 프레임");
+        dashField?.SetValue(avatar, 0f);
+        yield return null;
+        Expect(rigSkin.Active && !skin.BodyRenderer.enabled, "대시 종료: 뼈대 복귀");
         playerGo.transform.rotation = Quaternion.LookRotation(Vector3.back);
         yield return null;
         yield return null;
-        Expect(rigSkin.Active && !skin.BodyRenderer.enabled, "다시 정면: 뼈대 표시");
+        Expect(rigSkin.Active && !skin.BodyRenderer.enabled && rigSkin.Rig.DirectionName == "South", "다시 정면: 뼈대 표시");
 
         rigSkin.UserEnabled = false;
         yield return null;
@@ -855,7 +875,7 @@ public sealed class SoulPipelinePlayProbe : MonoBehaviour
 
         Destroy(rigSkin);
         yield return null;
-        Expect(skin.BodyRenderer.enabled && playerGo.transform.Find(SoulPlayerBoneRigSkin.RootName) == null, "컴포넌트 제거: 원본 복구, 뼈대 오브젝트 정리");
+        Expect(skin.BodyRenderer.enabled && playerGo.transform.Find(SoulPlayerBoneRigSkin.RootName + "_South") == null, "컴포넌트 제거: 원본 복구, 뼈대 오브젝트 정리");
 
         Destroy(playerGo);
         Destroy(camGo);
@@ -865,7 +885,7 @@ public sealed class SoulPipelinePlayProbe : MonoBehaviour
             report.AppendLine("FAIL 본게임 뼈대 플레이어 " + bad + "건");
         }
         else
-            report.AppendLine("PASS 본게임 뼈대 플레이어(정면만 뼈대, 나머지 원본)");
+            report.AppendLine("PASS 본게임 뼈대 플레이어(8방향 대기 1장, 대시는 원본)");
         report.Append(lines);
         yield return null;
     }

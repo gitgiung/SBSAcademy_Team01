@@ -47,8 +47,9 @@ public sealed class SoulHitFeedback : MonoBehaviour
             if (renderers[i] == null) continue;
             var mat = renderers[i].material;
             if (mat == null || !mat.HasProperty("_Color")) continue;
-            // 흰 스프라이트는 흰색으로 섞으면 변화가 없어 붉게 번쩍인다.
-            Color flash = renderers[i] is SpriteRenderer ? new Color(1f, 0.35f, 0.35f) : Color.white;
+            // 흰 스프라이트·뼈대 메시는 흰색으로 섞으면 변화가 없어 붉게 번쩍인다.
+            bool painted = renderers[i] is SpriteRenderer || renderers[i] is SkinnedMeshRenderer;
+            Color flash = painted ? new Color(1f, 0.35f, 0.35f) : Color.white;
             mat.color = amount > 0f
                 ? Color.Lerp(baseColors[i], flash, amount * 0.7f)
                 : baseColors[i];
@@ -56,4 +57,16 @@ public sealed class SoulHitFeedback : MonoBehaviour
     }
 
     public void Play() => punchRemaining = 1f;
+
+    /// <summary>뼈대 메시를 뒤에 붙인 뒤 틴트 대상을 다시 잡는다.</summary>
+    public void Rebind()
+    {
+        renderers = GetComponentsInChildren<Renderer>(true);
+        baseColors = new Color[renderers.Length];
+        for (int i = 0; i < renderers.Length; i++)
+        {
+            var mat = renderers[i] != null ? renderers[i].material : null;
+            baseColors[i] = mat != null && mat.HasProperty("_Color") ? mat.color : Color.white;
+        }
+    }
 }

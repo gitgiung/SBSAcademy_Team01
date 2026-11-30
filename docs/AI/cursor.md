@@ -2,6 +2,23 @@
 
 Cursor만 갱신한다. Codex는 읽고, 수정하지 않는다.
 
+## 2026-12-01 보스·잡몹 대기 1장 뼈대
+
+- 목표: 보스와 잡몹의 보이는 대기·걷기·보스 휘두르기를 모션 시트 대신 방향별 대기 1장과 뼈로 바꾼다.
+- 담당 파일: `SoulActorBoneView.cs`(신규), `SoulPlayerBoneLayout.cs`, `SoulPlayerBoneRig.cs`, `SoulBossSpriteSkin.cs`, `SoulTrashMobSpriteSkin.cs`, `SoulArenaSpriteSet.cs`, `SoulArenaSpriteSet.asset`, `SoulBossWindupFlash.cs`, `SoulHitFeedback.cs`, Play 프로브, `CheckFiles.ps1`. 인계 가능.
+- 진행 상태: 구현 저장. 브랜치 `feature/soul-pipeline-3d`. 커밋하지 않음. 이 프로젝트를 연 Unity가 있어 검증은 복사본 `C:\sv\soul`만 실행했다.
+- 검증: CheckFiles 39/39. 복사본 Play 프로브 전체 PASS(2026-12-01, `C:\sv\soul-play-probe.log`). 에디터 육안·기기·Android는 하지 않았다.
+- 다음 요청: 화면에서 보스 팔이나 좀비 걸음이 늘어나면 그 방향만 알려 달라.
+
+## 2026-11-30 8방향 대기 1장 뼈대
+
+- 목표: 플레이어 대기·걷기·공격을 방향마다 스프라이트 시트가 아니라 대기 1장 + 뼈로 보여 준다.
+- 담당 파일: `SoulPlayerBoneLayout.cs`(신규), `SoulPlayerBoneRig.cs`, `SoulPlayerBoneRigSkin.cs`, `SoulArenaSpriteSet.cs`, `SoulArenaSpriteSet.asset`, `SoulSpriteBillboard.cs`, `SoulArenaBootstrap.cs`, `tools/SoulPipelineValidation/Unity/SoulPipelinePlayProbe.cs`, `CheckFiles.ps1`. 인계 가능.
+- 진행 상태: 구현 저장. 브랜치 `feature/soul-pipeline-3d`. 커밋하지 않음.
+- 변경 요약: South는 기존 관절·손 소켓. 나머지 7방향은 Idle `*_01`에 비율 관절을 심고, 지팡이 쪽 바깥 픽셀을 팔 뼈에 묶는다. 대시·패링은 원본 프레임.
+- 검증: CheckFiles 38/38. 복사본 Play 프로브 전체 PASS(2026-11-30, `C:\sv\soul`, 로그 `C:\sv\soul-play-probe.log`). 에디터 육안·기기·Android는 하지 않았다.
+- 다음 요청: 화면에서 옆·뒤 걷기와 공격이 늘어나 보이면 그 방향만 관절을 고쳐 달라. 부위가 분리된 원본이 오면 손 소켓 지팡이를 그 방향에도 붙일 수 있다.
+
 ## 2026-11-11 비스트 보스 Idle 좌·우 배 실루엣
 
 - 목표: Idle east/west에서 배가 앞으로 부풀어 보이던 실루엣을 집어넣는다.

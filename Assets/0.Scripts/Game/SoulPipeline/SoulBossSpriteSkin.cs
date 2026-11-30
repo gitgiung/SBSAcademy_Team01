@@ -38,6 +38,9 @@ public sealed class SoulBossSpriteSkin : MonoBehaviour
     public string LastAttackState { get; private set; }
     public float LastImpactSeconds { get; private set; }
     public bool Applied => bodyAnimator != null && bodyAnimator.runtimeAnimatorController != null;
+    /// <summary>대기 1장 뼈대. 스프라이트가 없으면 null이고 원본 프레임을 그대로 보인다.</summary>
+    public SoulActorBoneView Bones => bones;
+    private SoulActorBoneView bones;
 
     /// <summary>보스에 스킨을 붙인다. 참조 에셋이 없으면 기존 3D 몸을 유지하고 null.</summary>
     public static SoulBossSpriteSkin Apply(SoulBossApproachSlash target)
@@ -67,7 +70,10 @@ public sealed class SoulBossSpriteSkin : MonoBehaviour
         body.gameObject.AddComponent<SoulSpriteAnimationEventSink>();
         shadow = SoulSpriteBillboard.CreateBlobShadow(transform, new Vector2(2.4f, 1.2f), out shadowMaterial);
 
+        bones = SoulActorBoneView.Attach(transform, set.CopyBossRigSprites(), scale, 0f);
+        if (bones != null) bones.SetAllActive(true);
         GetComponent<SoulBossWindupFlash>()?.Rebind();
+        if (bones != null) bones.SetAllActive(false);
         lastPosition = transform.position;
         LateUpdate();
         bodyAnimator.Update(0f);
@@ -103,8 +109,19 @@ public sealed class SoulBossSpriteSkin : MonoBehaviour
         float speed = delta.magnitude / Mathf.Max(Time.deltaTime, 0.0001f);
         bodyAnimator.SetFloat(FacingXParam, facing.x);
         bodyAnimator.SetFloat(FacingYParam, facing.y);
-        bodyAnimator.SetBool(IsMovingParam, active && !attacking && speed > 0.3f);
+        bool moving = active && !attacking && speed > 0.3f;
+        bodyAnimator.SetBool(IsMovingParam, moving);
         if (dead) bodyAnimator.speed = 0f;
+
+        if (bones != null)
+        {
+            var motion = attacking ? SoulPlayerBoneRig.Motion.Attack
+                : moving ? SoulPlayerBoneRig.Motion.Walk
+                : SoulPlayerBoneRig.Motion.Idle;
+            float swing = boss != null ? boss.WindupSeconds + boss.AttackSeconds : SoulPlayerBoneRig.AttackCycleSeconds;
+            bool bone = bones.Present(SoulSpriteBillboard.OctantIndex(facing), transform.position, motion, swing, dead);
+            bodyRenderer.enabled = !bone;
+        }
     }
 
     private void UpdateFacing()

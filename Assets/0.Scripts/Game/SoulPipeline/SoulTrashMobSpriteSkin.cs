@@ -34,6 +34,9 @@ public sealed class SoulTrashMobSpriteSkin : MonoBehaviour
     public Vector2 Facing => facing;
     public float Scale => scale;
     public bool Applied => bodyAnimator != null && bodyAnimator.runtimeAnimatorController != null;
+    /// <summary>대기 1장 뼈대. 스프라이트가 없으면 null이고 원본 프레임을 그대로 보인다.</summary>
+    public SoulActorBoneView Bones => bones;
+    private SoulActorBoneView bones;
 
     public static SoulTrashMobSpriteSkin Apply(SoulArenaTrashMob target)
     {
@@ -60,6 +63,10 @@ public sealed class SoulTrashMobSpriteSkin : MonoBehaviour
         shadow = SoulSpriteBillboard.CreateBlobShadow(transform, new Vector2(1.0f, 0.55f), out shadowMaterial);
         // 같은 프레임에 몰려 생겨도 걸음이 맞지 않게 시작 위치를 흩뜨린다.
         bodyAnimator.Update(Random.value);
+        bones = SoulActorBoneView.Attach(transform, cachedSet.CopyZombieRigSprites(), scale, Random.value * 1.2f);
+        if (bones != null) bones.SetAllActive(true);
+        GetComponent<SoulHitFeedback>()?.Rebind();
+        if (bones != null) bones.SetAllActive(false);
         lastPosition = transform.position;
         LateUpdate();
     }
@@ -90,8 +97,18 @@ public sealed class SoulTrashMobSpriteSkin : MonoBehaviour
         if (screenDir.sqrMagnitude > 0.0001f) facing = SoulSpriteBillboard.Quantize8(screenDir);
 
         float speed = delta.magnitude / Mathf.Max(Time.deltaTime, 0.0001f);
+        bool moving = speed > 0.3f;
         bodyAnimator.SetFloat(FacingXParam, facing.x);
         bodyAnimator.SetFloat(FacingYParam, facing.y);
-        bodyAnimator.SetBool(IsMovingParam, speed > 0.3f);
+        bodyAnimator.SetBool(IsMovingParam, moving);
+
+        if (bones != null)
+        {
+            var health = GetComponent<SoulArenaDummyHealth>();
+            bool dead = health != null && health.IsDead;
+            var motion = moving ? SoulPlayerBoneRig.Motion.Walk : SoulPlayerBoneRig.Motion.Idle;
+            bool bone = bones.Present(SoulSpriteBillboard.OctantIndex(facing), transform.position, motion, 0f, dead);
+            bodyRenderer.enabled = !bone;
+        }
     }
 }

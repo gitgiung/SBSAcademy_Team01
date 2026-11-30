@@ -16,7 +16,7 @@ public sealed class SoulArenaBootstrap : MonoBehaviour
     [SerializeField] private bool buildWorldIfEmpty = true;
     [Tooltip("MainScene 플레이어 스프라이트·애니메이터를 입힌다. 끄면 3D 마네킹 표시.")]
     [SerializeField] private bool useMainPlayerSprite = true;
-    [Tooltip("플레이어가 화면 정면을 볼 때 2D 뼈대 리깅(+손 소켓 지팡이)을 쓴다. 나머지 방향·대시·패링은 원본 프레임. 끄면 항상 원본. 플레이 중 F5로도 전환.")]
+    [Tooltip("플레이어 대기·걷기·공격을 방향별 대기 1장의 2D 뼈대로 보여 준다. 정면은 손 소켓 지팡이. 대시·패링은 원본 프레임. 끄면 항상 원본. 플레이 중 F5로도 전환.")]
     [SerializeField] private bool useBoneRigPlayer = true;
     [Tooltip("MainScene BeastZombie 스프라이트·애니메이터를 보스에 입힌다. 끄면 3D 마네킹 표시.")]
     [SerializeField] private bool useMainBossSprite = true;

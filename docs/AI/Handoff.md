@@ -2,11 +2,28 @@
 
 ## 다음 할 일 (우선)
 
-1. **육안 확인**: SoulArena Play — 정면 뼈대 걷기(F5 비교), 비스트 보스 Idle 좌·우 배 실루엣. 필요하면 대각(남동/남서) Idle도 같은 방식으로 집어넣기.
-2. **뼈대 다방향**: 정면 외 방향은 관절·HandSocket 좌표 + 스프라이트 필요(아트 범위 확정 후).
+1. **육안 확인**: SoulArena Play — 플레이어·보스·잡몹이 방향별 대기 1장 뼈로 걷고, 보스 윈드업에 팔이 올라가는지. 플레이어 대시·패링만 원본 프레임. 대각 배 실루엣은 아직.
+2. **뼈대 남음**: 정면 외 손 소켓(3D 지팡이)과 가려진 부위 레이어는 없음. 옆·뒤 지팡이는 그림 그대로 팔 띠가 움직인다. 늘어남이 크면 그때 부위 원본을 받는다.
 3. **Mixamo/야수좀비 3D**: Prefab 계약(Idle/Walk/Slash + 손 `SoulWeaponHitbox3D`)으로 교체. 현재 Mixamo FBX 없음.
 4. **BossEncounter 치환**: Main 타이머 보스전을 Soul 보스로 바꾸기(바닥 텔레그래프 비활성). Main 직접 덮기 금지, 합류 범위 합의 후.
 5. **미정 보류**: 공격 판정↔지팡이 시각 타이밍, 페이즈2 기믹(기획 확정 전 미구현).
+
+## 2026-12-01 보스·잡몹도 대기 1장 뼈대
+
+- 요청: 플레이어에 이어 보스와 잡몹도 모션 시트 대신 뼈로 보이게.
+- `SoulActorBoneView`: 방향별 Idle 첫 장(보스 `idle/*/0`, 잡몹 `ZombieIdle` 첫 프레임)의 불투명 박스에 키 56px 비율로 관절을 심는다. 추격=걷기, 정지=대기, 보스 윈드업·공격=휘두르기(기존 `WindupSeconds+AttackSeconds`). 사망 시 자세 고정.
+- 히트박스·패링·접촉 피해는 그대로다. 보스 스와이프 클립은 숨긴 채 타격 타이밍만 맞추려고 애니메이터가 계속 돈다. 화면에 보이는 것은 뼈대다.
+- 검증: CheckFiles 39/39. 복사본 `C:\sv\soul` Play 프로브 전체 PASS(보스 서쪽 뼈대·추격 걷기·윈드업 휘두르기·히트 차이 0.01s, 잡몹 남쪽 뼈대·추적 걷기·정지 대기, 플레이어 정면 늘어남 x3.79 유지). 에디터 육안·기기·Android는 하지 않았다.
+- 확인: Play From Title 끄고 SoulArena Play. 잡몹은 걸어올 때 프레임이 바뀌지 않고 다리가 움직인다. 보스가 다가와 팔을 들면 스와이프 시트 대신 그 방향 대기 그림이 휘두른다. 맞으면 붉게 번쩍인다. 한 마리가 시트로 보이면 `SoulArenaSpriteSet`의 Boss/Zombie Rig Sprites를 본다.
+
+## 2026-11-30 플레이어 뼈대를 8방향 대기 1장으로 확장
+
+- 요청: 2D로 보여도 모션마다 스프라이트를 늘리지 않고, 뼈·리깅으로 대기·걷기·공격을 만든다. 대상 브랜치 `feature/soul-pipeline-3d`.
+- `SoulPlayerBoneLayout`: East·NorthEast·North·NorthWest·West·SouthWest·SouthEast. 각 Idle `*_01` 불투명 박스에 정면과 같은 신체 비율로 관절 11개를 올렸다. South는 기존 손 소켓 튜닝을 그대로 둔다.
+- `SoulPlayerBoneRigSkin`: 보는 방향의 뼈대를 켜고 원본 SpriteRenderer를 끈다. 방향이 바뀌면 그 방향 리그로 갈아탄다. 대시·패링은 원본 프레임(대시 잔상이 스프라이트를 복사하므로).
+- `SoulArenaSpriteSet.rigDirectionSprites` 8장(순서 East…SouthEast). 정면 외에는 지팡이 픽셀을 지우지 않는다.
+- 검증: CheckFiles 38/38. 복사본 `C:\sv\soul` Play 프로브 전체 PASS(8방향 뼈대·동쪽 뼈 11·북쪽 뼈대·대시 시 원본·대시 후 복귀, 정면 걷기 발 3.0px·몸통 늘어남 x3.79·지팡이 제거 36). 에디터에서 사람이 본 화면, 기기, Android는 하지 않았다.
+- 확인: Play From Title 끄고 Tools > Soul Pipeline > Play Setup 후 Play. 정면은 뼈대+지팡이, A/D·W로 돌면 그 방향 대기 그림이 걷고 클릭하면 팔이 움직인다. Shift 대시·E 패링은 원래 프레임. F5는 뼈대/원본. 한 방향만 프레임이면 `SoulArenaSpriteSet`의 Rig Direction Sprites 칸이 비었는지 본다.
 
 ## 2026-11-11 비스트 보스 Idle 좌·우 배 실루엣 정리
 

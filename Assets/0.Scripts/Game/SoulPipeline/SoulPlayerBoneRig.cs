@@ -2,10 +2,9 @@ using Unity.Collections;
 using UnityEngine;
 
 /// <summary>
-/// 2D 뼈대 리깅 시험판. MainScene 플레이어 정면 대기 한 장(Idle/south_01)을 픽셀 격자 메시로 만들고
-/// 뼈대 11개와 가중치를 심어 SkinnedMeshRenderer로 변형한다. 원본 그림·meta는 수정하지 않는다.
-/// 스프라이트에 그려진 지팡이는 런타임 텍스처에서 지우고, ArmL 손 소켓에 3D 지팡이를 붙인다.
-/// 부위 좌표는 이 그림 전용(64×64 텍스처, 왼쪽 위가 0인 픽셀 좌표)이다.
+/// 2D 뼈대 리깅. 대기 스프라이트 한 장을 픽셀 격자 메시로 만들고 뼈 11개로 대기·걷기·공격을 만든다.
+/// 레이아웃이 없으면 정면(Idle/south_01) 튜닝을 쓴다. 지팡이 그림은 지우고 ArmL 손 소켓에 3D 지팡이를 붙인다.
+/// 다른 방향은 <see cref="SoulPlayerBoneLayout"/>의 관절로 같은 메시를 만든다. 원본 그림·meta는 수정하지 않는다.
 /// </summary>
 public sealed class SoulPlayerBoneRig : MonoBehaviour
 {
@@ -77,6 +76,14 @@ public sealed class SoulPlayerBoneRig : MonoBehaviour
     float startTime;
     int erasedWandPixels;
     float attackDuration = AttackCycleSeconds;
+    float originColumn = CenterColumn;
+    float originRow = FootRow;
+    Bone wandArm = Bone.ArmL;
+    float legStridePx;
+    float poseScale = 1f;
+    float motionTimeOffset;
+    bool holdPose;
+    SoulPlayerBoneLayout layout;
 
     public Motion CurrentMotion { get => motion; set { motion = value; startTime = Time.time; } }
     public bool PixelSnap { get => pixelSnap; set => pixelSnap = value; }
@@ -91,7 +98,13 @@ public sealed class SoulPlayerBoneRig : MonoBehaviour
     /// <summary>공격 한 번(AttackCycleSeconds 분량의 동작)을 실제로 재생하는 시간(초). 본게임 휘두르기 길이에 맞출 때 쓴다.</summary>
     public float AttackDuration { get => attackDuration; set => attackDuration = Mathf.Max(0.05f, value); }
     /// <summary>발 위치(Root 뼈대)에서 그림 맨 아래까지 내려간 거리(유닛). 원본 스프라이트처럼 바닥에 맞출 때 올려 준다.</summary>
-    public float BottomBelowRoot => Mathf.Max(0f, (firstRow + rows - FootRow) * pixelSize);
+    public float BottomBelowRoot => Mathf.Max(0f, (firstRow + rows - originRow) * pixelSize);
+    /// <summary>이 리그가 만든 방향. 정면 튜닝은 South.</summary>
+    public string DirectionName => layout == null ? "South" : layout.Name;
+    /// <summary>같은 동작이라도 개체마다 박자가 어긋나게 한다.</summary>
+    public float MotionTimeOffset { get => motionTimeOffset; set => motionTimeOffset = value; }
+    /// <summary>참이면 마지막 자세를 유지한다. 사망 정지에 쓴다.</summary>
+    public bool HoldPose { get => holdPose; set => holdPose = value; }
 
     public static SoulPlayerBoneRig Create(Transform parent, Sprite sprite, float scale, bool attachWand = true)
     {
@@ -102,6 +115,33 @@ public sealed class SoulPlayerBoneRig : MonoBehaviour
         rig.attachWandProp = attachWand;
         rig.Build(sprite, scale);
         return rig;
+    }
+
+    /// <summary>방향별 대기 1장. South 레이아웃은 받지 않는다.</summary>
+    public static SoulPlayerBoneRig Create(Transform parent, Sprite sprite, float scale, SoulPlayerBoneLayout directionLayout)
+    {
+        if (sprite == null || directionLayout == null) return null;
+        var go = new GameObject("BoneRigBody");
+        go.transform.SetParent(parent, false);
+        var rig = go.AddComponent<SoulPlayerBoneRig>();
+        rig.layout = directionLayout;
+        rig.attachWandProp = false;
+        rig.wandArm = directionLayout.WandArm;
+        rig.legStridePx = directionLayout.LegStridePx;
+        rig.Build(sprite, scale);
+        return rig;
+    }
+
+    /// <summary>걸음·숨쉬기의 픽셀 이동을 그림 키에 맞춘다. 56px(정면 대기)이면 1배. 각도는 그대로다.</summary>
+    public void FitPoseToHeight(float heightPixels)
+    {
+        float k = Mathf.Clamp(heightPixels / 56f, 0.75f, 6f);
+        poseScale = k;
+        walkHipSwayPx *= k;
+        walkHipBobPx *= k;
+        walkFootLiftPx *= k;
+        walkArmBobPx *= k;
+        legStridePx *= k;
     }
 
     /// <summary>그림 픽셀(위가 0) 모서리 좌표의 정점 번호. 영역 밖이면 -1.</summary>
@@ -115,6 +155,8 @@ public sealed class SoulPlayerBoneRig : MonoBehaviour
 
     void Build(Sprite sprite, float scale)
     {
+        originColumn = layout == null ? CenterColumn : layout.CenterColumn;
+        originRow = layout == null ? FootRow : layout.FootRow;
         pixelSize = scale / sprite.pixelsPerUnit;
         Texture2D source = sprite.texture;
         Rect rect = sprite.rect;
@@ -129,17 +171,22 @@ public sealed class SoulPlayerBoneRig : MonoBehaviour
         {
             var bone = new GameObject("Bone_" + (Bone)i).transform;
             bone.SetParent(i == 0 ? transform : bones[Parents[i]], false);
-            Vector3 local = Local(Joints[i]) - (i == 0 ? Vector3.zero : Local(Joints[Parents[i]]));
+            Vector2 joint = layout == null ? Joints[i] : layout.Joints[i];
+            Vector2 parentJoint = i == 0 ? Vector2.zero : (layout == null ? Joints[Parents[i]] : layout.Joints[Parents[i]]);
+            Vector3 local = Local(joint) - (i == 0 ? Vector3.zero : Local(parentJoint));
             bone.localPosition = local;
             bones[i] = bone;
             restPositions[i] = local;
         }
 
-        // ArmL = 화면 왼쪽(캐릭터 오른손·지팡이). 스키닝 뼈대 밖의 손 소켓만 추가한다.
-        handSocket = new GameObject("HandSocket").transform;
-        handSocket.SetParent(bones[(int)Bone.ArmL], false);
-        handSocket.localPosition = Local(WandGripPixel) - Local(Joints[(int)Bone.ArmL]);
-        handSocket.localRotation = Quaternion.identity;
+        // 정면만: ArmL(화면 왼쪽) 손 소켓. 다른 방향은 그려진 지팡이를 팔 띠가 움직인다.
+        if (attachWandProp)
+        {
+            handSocket = new GameObject("HandSocket").transform;
+            handSocket.SetParent(bones[(int)Bone.ArmL], false);
+            handSocket.localPosition = Local(WandGripPixel) - Local(Joints[(int)Bone.ArmL]);
+            handSocket.localRotation = Quaternion.identity;
+        }
 
         int vertexCount = (columns + 1) * (rows + 1);
         var vertices = new Vector3[vertexCount];
@@ -354,7 +401,7 @@ public sealed class SoulPlayerBoneRig : MonoBehaviour
         return !pink;
     }
 
-    Vector3 Local(Vector2 pixel) => new Vector3((pixel.x - CenterColumn) * pixelSize, (FootRow - pixel.y) * pixelSize, 0f);
+    Vector3 Local(Vector2 pixel) => new Vector3((pixel.x - originColumn) * pixelSize, (originRow - pixel.y) * pixelSize, 0f);
 
     /// <summary>픽셀마다 부위를 정해 정점(모서리)에 나누고, 이웃 평균으로 경계를 부드럽게 해 찢어짐을 막는다.</summary>
     float[,] BuildWeights(int vertexCount)
@@ -363,7 +410,9 @@ public sealed class SoulPlayerBoneRig : MonoBehaviour
         for (int cy = 0; cy < rows; cy++)
         for (int cx = 0; cx < columns; cx++)
         {
-            int bone = (int)Region(firstColumn + cx, firstRow + cy);
+            int px = firstColumn + cx;
+            int py = firstRow + cy;
+            int bone = layout == null ? (int)Region(px, py) : (int)layout.Pick(px, py);
             int topLeft = cy * (columns + 1) + cx;
             weights[topLeft, bone] += 1f;
             weights[topLeft + 1, bone] += 1f;
@@ -454,7 +503,8 @@ public sealed class SoulPlayerBoneRig : MonoBehaviour
     void LateUpdate()
     {
         transform.rotation = SoulSpriteBillboard.ViewRotation();
-        float elapsed = Time.time - startTime;
+        if (holdPose) return;
+        float elapsed = Time.time - startTime + motionTimeOffset;
         if (motion == Motion.Attack) elapsed *= AttackCycleSeconds / attackDuration;
         Pose(motion, elapsed);
     }
@@ -468,7 +518,7 @@ public sealed class SoulPlayerBoneRig : MonoBehaviour
             case Motion.Idle:
             {
                 float w = t * Mathf.PI * 2f / 1.2f;
-                Move(Bone.Hips, 0f, -(0.5f - 0.5f * Mathf.Cos(w)));
+                Move(Bone.Hips, 0f, -(0.5f - 0.5f * Mathf.Cos(w)) * poseScale);
                 Turn(Bone.Head, 1.5f * Mathf.Sin(w - 0.6f));
                 Turn(Bone.Bow, 4f * Mathf.Sin(w - 1.1f));
                 Turn(Bone.HairL, 3f * Mathf.Sin(w - 1.3f));
@@ -487,8 +537,8 @@ public sealed class SoulPlayerBoneRig : MonoBehaviour
                 float step = 0.5f - 0.5f * Mathf.Cos(2f * p);
                 Move(Bone.Hips, walkHipSwayPx * s, -walkHipBobPx * step);
                 Turn(Bone.Hips, walkHipTiltDeg * s);
-                Move(Bone.LegL, 0f, walkFootLiftPx * Mathf.Max(0f, s));
-                Move(Bone.LegR, 0f, walkFootLiftPx * Mathf.Max(0f, -s));
+                Move(Bone.LegL, -legStridePx * s, walkFootLiftPx * Mathf.Max(0f, s));
+                Move(Bone.LegR, legStridePx * s, walkFootLiftPx * Mathf.Max(0f, -s));
                 Move(Bone.ArmL, 0f, walkArmBobPx * s);
                 Move(Bone.ArmR, 0f, -walkArmBobPx * s);
                 // 발을 디딜 때(step 최대) 두 팔이 바깥으로 벌어지고, 체중 이동 쪽으로 살짝 쏠린다.
@@ -505,7 +555,7 @@ public sealed class SoulPlayerBoneRig : MonoBehaviour
                 float a = Mathf.Repeat(t, AttackCycleSeconds);
                 float arm = AttackArmAngle(a);
                 // 지팡이는 별도 소품이라 큰 휘두름은 손 소켓이 맡고, 팔 메시는 조금만 돌려 몸통 늘어남을 줄인다.
-                Turn(Bone.ArmL, arm * ArmShareOfSwing);
+                Turn(wandArm, arm * ArmShareOfSwing);
                 TurnWand(arm * (1f - ArmShareOfSwing));
                 Turn(Bone.Spine, arm * 0.06f);
                 Move(Bone.Hips, arm * 0.02f, 0f);

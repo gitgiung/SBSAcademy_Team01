@@ -19,6 +19,8 @@ $required = @(
   "Assets/0.Scripts/Game/SoulPipeline/SoulBossSpriteSkin.cs",
   "Assets/0.Scripts/Game/SoulPipeline/SoulTrashMobSpriteSkin.cs",
   "Assets/0.Scripts/Game/SoulPipeline/SoulPlayerBoneRig.cs",
+  "Assets/0.Scripts/Game/SoulPipeline/SoulPlayerBoneLayout.cs",
+  "Assets/0.Scripts/Game/SoulPipeline/SoulActorBoneView.cs",
   "Assets/0.Scripts/Game/SoulPipeline/SoulBoneRigPreview.cs",
   "Assets/0.Scripts/Game/SoulPipeline/SoulPlayerBoneRigSkin.cs",
   "Assets/0.Scripts/Game/SoulPipeline/SoulSpriteAnimationEventSink.cs",

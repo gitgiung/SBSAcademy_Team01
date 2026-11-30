@@ -1,9 +1,10 @@
 using UnityEngine;
 
 /// <summary>
-/// SoulArena 플레이어가 화면 정면(아래)을 볼 때만 원본 프레임 애니메이션 대신 2D 뼈대 리깅(+손 소켓 지팡이)을 보여 준다.
+/// SoulArena 플레이어의 대기·걷기·가벼운 공격을 방향별 대기 스프라이트 한 장의 2D 뼈대로 보여 준다.
 /// 이동·패링·피격·대시 판정은 SoulPipelineAvatar가 그대로 소유하고 이 컴포넌트는 표시만 바꾼다.
-/// 뼈대는 south_01 한 장으로 만들어서 다른 7방향·대시·패링은 원본 프레임 애니메이션이 그대로 담당한다.
+/// 정면은 손 소켓 지팡이, 다른 방향은 그 방향 Idle 1장에 같은 뼈 비율을 얹는다.
+/// 대시·패링은 실루엣이 달라 원본 프레임 애니메이션을 쓴다. 그 잔상도 원본 스프라이트를 복사한다.
 /// F5: 뼈대/원본 표시 전환(비교용).
 /// </summary>
 [DisallowMultipleComponent]
@@ -17,26 +18,28 @@ public sealed class SoulPlayerBoneRigSkin : MonoBehaviour
 
     private SoulPlayerSpriteSkin skin;
     private SoulPipelineAvatar avatar;
-    private Transform rigRoot;
-    private SoulPlayerBoneRig rig;
+    private readonly Transform[] roots = new Transform[SoulPlayerBoneLayout.Count];
+    private readonly SoulPlayerBoneRig[] rigs = new SoulPlayerBoneRig[SoulPlayerBoneLayout.Count];
+    private SoulPlayerBoneRig southRig;
+    private int shown = -1;
     private bool userEnabled = true;
     private bool active;
     private float swingLeft;
     private bool motionSet;
 
-    public SoulPlayerBoneRig Rig => rig;
-    /// <summary>지금 뼈대가 화면에 보이는지(정면 + 대시·패링 아님 + 사용자 설정).</summary>
+    public SoulPlayerBoneRig Rig => shown >= 0 ? rigs[shown] : southRig;
+    /// <summary>지금 뼈대가 화면에 보이는지(방향 원본이 있고, 대시·패링이 아님).</summary>
     public bool Active => active;
     public bool UserEnabled { get => userEnabled; set => userEnabled = value; }
 
-    /// <summary>플레이어 스킨 위에 뼈대 표시를 얹는다. SpriteSet 지정이 없으면 원본 스프라이트만 쓰고 null.</summary>
+    /// <summary>플레이어 스킨 위에 뼈대 표시를 얹는다. 정면 스프라이트가 없으면 원본만 쓰고 null.</summary>
     public static SoulPlayerBoneRigSkin Apply(SoulPlayerSpriteSkin target)
     {
         if (target == null) return null;
         var existing = target.GetComponent<SoulPlayerBoneRigSkin>();
         if (existing != null) return existing;
         var added = target.gameObject.AddComponent<SoulPlayerBoneRigSkin>();
-        return added != null && added.rig != null ? added : null;
+        return added != null && added.southRig != null ? added : null;
     }
 
     private void Awake()
@@ -44,35 +47,54 @@ public sealed class SoulPlayerBoneRigSkin : MonoBehaviour
         skin = GetComponent<SoulPlayerSpriteSkin>();
         avatar = GetComponent<SoulPipelineAvatar>();
         var set = Resources.Load<SoulArenaSpriteSet>(SoulArenaSpriteSet.ResourcePath);
-        if (skin == null || set == null || set.RigPrototypeSprite == null)
+        if (skin == null || set == null || set.RigSprite(SoulPlayerBoneLayout.SouthIndex) == null)
         {
-            Debug.LogWarning("[SoulPipeline] 뼈대 플레이어 생략: SoulArenaSpriteSet의 Rig Prototype Sprite 또는 스프라이트 스킨 없음 → 원본 스프라이트 유지", this);
+            Debug.LogWarning("[SoulPipeline] 뼈대 플레이어 생략: SoulArenaSpriteSet의 정면 대기 스프라이트 또는 스프라이트 스킨 없음 → 원본 스프라이트 유지", this);
             Destroy(this);
             return;
         }
 
-        rigRoot = new GameObject(RootName).transform;
-        rigRoot.SetParent(transform, false);
-        rig = SoulPlayerBoneRig.Create(rigRoot, set.RigPrototypeSprite, SoulPlayerSpriteSkin.MainPlayerScale);
-        if (rig == null)
+        for (int i = 0; i < SoulPlayerBoneLayout.Count; i++)
         {
-            Destroy(rigRoot.gameObject);
+            Sprite sprite = set.RigSprite(i);
+            if (sprite == null) continue;
+            var root = new GameObject(RootName + "_" + SoulPlayerBoneLayout.Names[i]).transform;
+            root.SetParent(transform, false);
+            var direction = SoulPlayerBoneLayout.For(i);
+            rigs[i] = direction == null
+                ? SoulPlayerBoneRig.Create(root, sprite, SoulPlayerSpriteSkin.MainPlayerScale)
+                : SoulPlayerBoneRig.Create(root, sprite, SoulPlayerSpriteSkin.MainPlayerScale, direction);
+            if (rigs[i] == null)
+            {
+                Destroy(root.gameObject);
+                continue;
+            }
+            rigs[i].AttackDuration = LightAttackSeconds;
+            roots[i] = root;
+            root.gameObject.SetActive(true);
+        }
+
+        southRig = rigs[SoulPlayerBoneLayout.SouthIndex];
+        if (southRig == null)
+        {
             Destroy(this);
             return;
         }
-        rig.AttackDuration = LightAttackSeconds;
-        rigRoot.gameObject.SetActive(false);
+
+        // 비활성 자식은 렌더러 수집에서 빠지므로, 틴트 대상에 넣은 뒤 숨긴다.
+        GetComponent<SoulPlayerParryFlash>()?.Rebind();
+        for (int i = 0; i < roots.Length; i++)
+            if (roots[i] != null) roots[i].gameObject.SetActive(false);
 
         if (avatar != null) avatar.LightSwung += OnLightSwung;
-        // 뼈대 렌더러도 패링·피격 틴트를 받도록 다시 수집한다.
-        GetComponent<SoulPlayerParryFlash>()?.Rebind();
     }
 
     private void OnDestroy()
     {
         if (avatar != null) avatar.LightSwung -= OnLightSwung;
         if (skin != null && skin.BodyRenderer != null) skin.BodyRenderer.enabled = true;
-        if (rigRoot != null) Destroy(rigRoot.gameObject);
+        for (int i = 0; i < roots.Length; i++)
+            if (roots[i] != null) Destroy(roots[i].gameObject);
     }
 
     private void Update()
@@ -83,25 +105,34 @@ public sealed class SoulPlayerBoneRigSkin : MonoBehaviour
 
     private void LateUpdate()
     {
-        if (rig == null || skin == null || skin.BodyRenderer == null) return;
+        if (southRig == null || skin == null || skin.BodyRenderer == null) return;
 
-        Vector2 facing = skin.Facing;
-        bool south = facing.y < -0.7f && Mathf.Abs(facing.x) < 0.2f;
+        int index = SoulSpriteBillboard.OctantIndex(skin.Facing);
         bool dashing = avatar != null && avatar.IsDashing;
         bool parrying = avatar != null && avatar.IsParrying;
-        bool wanted = userEnabled && south && !dashing && !parrying;
+        bool wanted = userEnabled && rigs[index] != null && !dashing && !parrying;
 
-        if (wanted != active)
+        if (!wanted)
         {
-            active = wanted;
-            rigRoot.gameObject.SetActive(active);
+            HideShown();
+            active = false;
+            skin.BodyRenderer.enabled = true;
+            return;
+        }
+
+        if (shown != index)
+        {
+            HideShown();
+            shown = index;
+            roots[shown].gameObject.SetActive(true);
             motionSet = false;
         }
-        skin.BodyRenderer.enabled = !active;
-        if (!active) return;
+        active = true;
+        skin.BodyRenderer.enabled = false;
 
+        var rig = rigs[shown];
         Quaternion camRot = SoulSpriteBillboard.ViewRotation();
-        rigRoot.SetPositionAndRotation(transform.position + camRot * Vector3.up * rig.BottomBelowRoot, camRot);
+        roots[shown].SetPositionAndRotation(transform.position + camRot * Vector3.up * rig.BottomBelowRoot, camRot);
 
         var motion = swingLeft > 0f ? SoulPlayerBoneRig.Motion.Attack
             : avatar != null && avatar.IsMoving ? SoulPlayerBoneRig.Motion.Walk
@@ -113,12 +144,20 @@ public sealed class SoulPlayerBoneRigSkin : MonoBehaviour
         }
     }
 
+    private void HideShown()
+    {
+        if (shown < 0) return;
+        if (roots[shown] != null) roots[shown].gameObject.SetActive(false);
+        shown = -1;
+        motionSet = false;
+    }
+
     private void OnLightSwung()
     {
         swingLeft = LightAttackSeconds;
-        if (rig != null && active)
+        if (active && shown >= 0 && rigs[shown] != null)
         {
-            rig.CurrentMotion = SoulPlayerBoneRig.Motion.Attack;
+            rigs[shown].CurrentMotion = SoulPlayerBoneRig.Motion.Attack;
             motionSet = true;
         }
     }

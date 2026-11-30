@@ -61,12 +61,18 @@ public static class SoulSpriteBillboard
         return new Vector2(Mathf.Cos(q), Mathf.Sin(q));
     }
 
-    /// <summary>Main BossController와 같은 8방향 이름(East, NorthEast …).</summary>
-    public static string OctantName(Vector2 direction)
+    /// <summary>0=East … 6=South, 7=SouthEast. <see cref="OctantName"/>과 같은 각도.</summary>
+    public static int OctantIndex(Vector2 direction)
     {
         float angle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg;
         if (angle < 0f) angle += 360f;
-        switch (Mathf.RoundToInt(angle / 45f) % 8)
+        return Mathf.RoundToInt(angle / 45f) % 8;
+    }
+
+    /// <summary>Main BossController와 같은 8방향 이름(East, NorthEast …).</summary>
+    public static string OctantName(Vector2 direction)
+    {
+        switch (OctantIndex(direction))
         {
             case 0: return "East";
             case 1: return "NorthEast";

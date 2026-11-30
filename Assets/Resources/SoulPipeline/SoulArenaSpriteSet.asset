@@ -17,3 +17,30 @@ MonoBehaviour:
   zombieController: {fileID: 9100000, guid: 2ecce8b8d78d421292e1e836f3e2f7c7, type: 2}
   zombieScale: 3
   rigPrototypeSprite: {fileID: 5568537852252685460, guid: 540bc292cecdf864e82e17eea5a5de5f, type: 3}
+  rigDirectionSprites:
+  - {fileID: 5945392934592084080, guid: 684870a7a9bc27045bcbc1d4079ee8cb, type: 3}
+  - {fileID: -6426279154617292408, guid: 56b768508335047439adc3f9e97f0211, type: 3}
+  - {fileID: 4833628592649971099, guid: 30314b1a3d7fafb4e961025bdf7d5c64, type: 3}
+  - {fileID: -8940108399191975330, guid: 2452db2e516662d4ba0ed12921d6d160, type: 3}
+  - {fileID: -6587950615805319317, guid: b664ff2df6a725946a75eda977b56c1d, type: 3}
+  - {fileID: 6658994885398491484, guid: 855dfad436753b04f86fe9d8dc21a3c1, type: 3}
+  - {fileID: 5568537852252685460, guid: 540bc292cecdf864e82e17eea5a5de5f, type: 3}
+  - {fileID: -8944088387152057432, guid: 5499b24835393e943a7996518ba9f6df, type: 3}
+  bossRigSprites:
+  - {fileID: 837393813775622435, guid: b35eec17d4ec4e9c8a645c4e2f36ef94, type: 3}
+  - {fileID: 1601520145703651931, guid: 8c54ced70c6142febfd433c9159c9b8c, type: 3}
+  - {fileID: 1068638657024425197, guid: 124e337a0b854abea9b4fa886798a245, type: 3}
+  - {fileID: 2492192163455410225, guid: eff525f84aa647db94cc02cd2b078cc3, type: 3}
+  - {fileID: 837393813775622435, guid: 185cb01383c68004ba865023e8fd4b8a, type: 3}
+  - {fileID: 5269266084092981775, guid: 6aa3825cfe7f4d82951707c5243ac1a0, type: 3}
+  - {fileID: 2821772546971051582, guid: bb44972c9c954b2eae9fe17e6f11617b, type: 3}
+  - {fileID: 1515881597191647845, guid: cf0c5658ece941dd81b51ee5d4a0a8a1, type: 3}
+  zombieRigSprites:
+  - {fileID: 5088316998373936774, guid: 1e2bfc3f9cd5f3946b00813b916005d1, type: 3}
+  - {fileID: 5088316998373936774, guid: 5286e3a19e05ae0429c91cd7b84ead5b, type: 3}
+  - {fileID: 5088316998373936774, guid: 0a782d5ae44c8af46adfe6d6c49159a6, type: 3}
+  - {fileID: 5088316998373936774, guid: 7b9c07e4cf45fd34e8e966cbdfb5c08f, type: 3}
+  - {fileID: 5088316998373936774, guid: f5604006b4f0bb24580b9496da9b3dc0, type: 3}
+  - {fileID: 5088316998373936774, guid: 329af32f040c4ba43aa0f731c8cda591, type: 3}
+  - {fileID: 5088316998373936774, guid: 9bb2ed8fab8f0754f85f87c6337e158b, type: 3}
+  - {fileID: 5088316998373936774, guid: add65b233b73d224785678272efeac9d, type: 3}

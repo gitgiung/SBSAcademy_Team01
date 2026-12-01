@@ -5,13 +5,16 @@ using UnityEngine;
 using UnityEngine.UI;
 using static StatusPanelUI;
 
-/// <summary>기존 일시정지 팝업 내부의 상태/약공격 장착/음량 옵션. 전투 정지와 팝업 스택은 소유하지 않습니다.</summary>
+/// <summary>일시정지 메뉴의 스킬·스탯·유물 탭과 설정을 표시합니다.</summary>
 public sealed class PlayerStatusPanel : MonoBehaviour
 {
+    private enum Tab { Skills, Stats, Relics }
+
     private PlayerData source;
     private PlayerLoadout loadout;
     private bool subscribed;
     private GameObject mainRoot;
+    private CanvasGroup mainInput;
     private GameObject optionsRoot;
     private Button backButton;
     private RectTransform contentRoot;
@@ -19,8 +22,26 @@ public sealed class PlayerStatusPanel : MonoBehaviour
     private TMP_Text levelValue;
     private readonly List<Cell> attacks = new List<Cell>();
     private readonly List<Cell> tacticals = new List<Cell>();
-    private ItemRow relicRow;
-    private ItemRow augmentRow;
+    private Material skillLevelMaterial;
+    private readonly List<GameObject> tabPages = new List<GameObject>();
+    private readonly List<Button> tabButtons = new List<Button>();
+    private ItemGrid relicGrid;
+    private GameObject augmentSection;
+    private ItemGrid augmentGrid;
+    private TMP_Text removalCount;
+    private GameObject skillDetailsRoot;
+    private CanvasGroup skillDetailsInput;
+    private LevelUpSelectionPanel.Card skillCard;
+    private Data.SkillData selectedSkill;
+    private Button equipButton;
+    private TMP_Text equipLabel;
+    private Button removeButton;
+    private GameObject noticeRoot;
+    private TMP_Text noticeTitle;
+    private TMP_Text noticeText;
+    private Button noticeCancel;
+    private Button noticeConfirm;
+    private Action confirmRemoval;
     private Slider master;
     private Slider bgm;
     private Slider effect;
@@ -41,6 +62,8 @@ public sealed class PlayerStatusPanel : MonoBehaviour
         loadout = data != null ? data.Loadout : null;
         if (mainRoot == null) Build(content, back, font);
         Subscribe();
+        CloseSkillDetails();
+        ShowTab(Tab.Skills);
         HideOptions();
         Canvas.ForceUpdateCanvases();
         Refresh();
@@ -66,46 +89,18 @@ public sealed class PlayerStatusPanel : MonoBehaviour
         content.anchorMax = Vector2.one;
         content.offsetMin = content.offsetMax = Vector2.zero;
         mainRoot = Stretch(content, "StatusContent").gameObject;
-        var stats = Rect(mainRoot.transform, "Stats", 10, 20, 145, 460);
-        Image(stats, new Color32(249, 233, 197, 255));
-        Text(Rect(stats, "Heading", 80, 10, 400, 35), "스탯", font, 30, Color.black, TextAlignmentOptions.Left).fontStyle = FontStyles.Bold;
-        levelValue = Text(Rect(stats, "PlayerLevel", 490, 10, 450, 35), "", font, 30, Color.black, TextAlignmentOptions.Right);
-        levelValue.textWrappingMode = TextWrappingModes.NoWrap;
-        string[] labels = { "체력", "체력 재생", "공격력", "이동속도", "방어력", "MP", "MP 회복", "재사용 대기시간",
-            "속성 피해량(전체)", "투사체 개수", "투사체 크기", "방어막 체력", "기술 범위", "경험치 획득", "획득 반경" };
-        for (int i = 0; i < labels.Length; i++)
-        {
-            float y = 51 + i * 29f;
-            Text(Rect(stats, "StatLabel" + i, 65, y, 625, 24), labels[i], font, 20, Color.black, TextAlignmentOptions.Left);
-            var valueLabel = Text(Rect(stats, "StatValue" + i, 685, y, 255, 24), "—", font, 19, Color.black, TextAlignmentOptions.Right);
-            valueLabel.textWrappingMode = TextWrappingModes.NoWrap;
-            statValues.Add(valueLabel);
-            Image(Rect(stats, "Divider" + i, 65, y + 26, 875, .6f), new Color(0.3f, .25f, .2f, .25f));
-        }
-        Header(mainRoot.transform, "공격 스킬", 175, 20, 155, new Color32(250, 147, 204, 255), font);
-        Header(mainRoot.transform, "유물", 175, 175, 100, new Color32(248, 197, 173, 255), font);
-        Header(mainRoot.transform, "증강", 175, 333, 100, new Color32(182, 227, 154, 255), font);
-        Header(mainRoot.transform, "전략 스킬", 790, 140, 170, new Color32(195, 234, 248, 255), font);
-        for (int i = 0; i < 8; i++)
-        {
-            int index = i;
-            var cell = new Cell(Rect(mainRoot.transform, "AttackSlot" + i, 175 + i * 70, 80, 60, 60), font, true);
-            cell.SetAction(() => ToggleAttackSkill(index));
-            attacks.Add(cell);
-        }
-        Text(Rect(mainRoot.transform, "AttackEquipHint", 175, 143, 560, 26),
-            "공격 스킬 클릭: 장착 / 다시 클릭: 해제", font, 17, Color.white, TextAlignmentOptions.Left);
-        for (int i = 0; i < 5; i++)
-        {
-            int index = i;
-            var cell = new Cell(Rect(mainRoot.transform, "TacticalSlot" + i, 790 + i % 3 * 72, 200 + i / 3 * 75, 60, 60), font, true);
-            cell.SetAction(() => ToggleTacticalSkill(index));
-            tacticals.Add(cell);
-        }
-        Text(Rect(mainRoot.transform, "TacticalEquipHint", 790, 350, 200, 40),
-            "전략 클릭: Skill 버튼 장착", font, 15, Color.white, TextAlignmentOptions.Left);
-        relicRow = new ItemRow(mainRoot.transform, "Relics", 230, font);
-        augmentRow = new ItemRow(mainRoot.transform, "Augments", 390, font);
+        mainInput = mainRoot.AddComponent<CanvasGroup>();
+        var skills = AddTab(Tab.Skills, "스킬", font);
+        var stats = AddTab(Tab.Stats, "스탯", font);
+        var relics = AddTab(Tab.Relics, "유물", font);
+        BuildStats(stats, font);
+        BuildSkillSlots(skills, font);
+        Header(relics, "유물", 20, 15, 125, new Color32(248, 197, 173, 255), font);
+        relicGrid = new ItemGrid(Rect(relics, "RelicInventory", 20, 83, 960, 306), "Relics", font, 4, 2);
+        augmentSection = Stretch(relics, "OwnedAugments").gameObject;
+        Header(augmentSection.transform, "증강", 20, 407, 125, new Color32(182, 227, 154, 255), font);
+        augmentGrid = new ItemGrid(Rect(augmentSection.transform, "AugmentInventory", 155, 395, 825, 105),
+            "Augments", font, 8, 1);
         var gear = Button(Rect(mainRoot.transform, "OptionsButton", 936, 16, 43, 43), "설정", font,
             new Color32(221, 228, 231, 255), ShowOptions);
         gear.GetComponentInChildren<TMP_Text>().text = "";
@@ -117,7 +112,6 @@ public sealed class PlayerStatusPanel : MonoBehaviour
         }
         Image(Rect(gear.transform, "GearCenter", 200, 100, 600, 300), Color.white);
         Image(Rect(gear.transform, "GearHole", 365, 182.5f, 270, 135), new Color32(137, 151, 160, 255));
-        // 뒤로가기는 원래 팝업의 닫기 경로를 그대로 사용합니다.
         var backRect = (RectTransform)back.transform;
         backRect.anchorMin = new Vector2(.845f, .04f);
         backRect.anchorMax = new Vector2(.975f, .11f);
@@ -133,13 +127,214 @@ public sealed class PlayerStatusPanel : MonoBehaviour
         backText.color = Ink;
         back.transform.SetAsLastSibling();
         BuildOptions(content, font);
+        BuildSkillDetails(content, font);
+    }
+
+    private RectTransform AddTab(Tab tab, string title, TMP_FontAsset font)
+    {
+        var page = Rect(mainRoot.transform, tab.ToString(), 23, 69, 954, 350);
+        tabPages.Add(page.gameObject);
+        tabButtons.Add(Button(Rect(mainRoot.transform, tab + "Tab", 24 + (int)tab * 124, 16, 112, 43),
+            title, font, Color.white, () => ShowTab(tab)));
+        return page;
+    }
+
+    private void ShowTab(Tab tab)
+    {
+        for (int i = 0; i < tabPages.Count; i++)
+        {
+            bool selected = i == (int)tab;
+            tabPages[i].SetActive(selected);
+            tabButtons[i].targetGraphic.color = selected
+                ? new Color32(250, 147, 204, 255) : new Color32(221, 228, 231, 255);
+        }
+    }
+
+    private void BuildStats(Transform parent, TMP_FontAsset font)
+    {
+        var stats = Rect(parent, "StatValues", 20, 42, 960, 430);
+        Image(stats, new Color32(249, 233, 197, 255));
+        levelValue = Text(Rect(stats, "PlayerLevel", 32, 20, 250, 60), "", font, 30, Ink, TextAlignmentOptions.Left);
+        levelValue.fontStyle = FontStyles.Bold;
+        levelValue.textWrappingMode = TextWrappingModes.NoWrap;
+        string[] labels = { "체력", "체력 재생", "피해량", "이동 속도", "방어력", "MP", "MP 회복", "재사용 대기시간",
+            "속성 피해량(전체)", "투사체 개수", "투사체 크기", "방어막 체력", "기술 범위", "경험치 획득", "획득 반경" };
+        int[] positions = { 0, 1, 5, 13, 7, 2, 3, 14, 6, 8, 9, 4, 10, 12, 11 };
+        for (int i = 0; i < labels.Length; i++)
+        {
+            float x = 32 + positions[i] / 5 * 320;
+            float y = 95 + positions[i] % 5 * 74;
+            Text(Rect(stats, "StatLabel" + i, x, y, 174, 53), labels[i], font, 20, Ink, TextAlignmentOptions.Left);
+            var valueLabel = Text(Rect(stats, "StatValue" + i, x + 180, y, 108, 53), "—", font, 19, Ink, TextAlignmentOptions.Right);
+            valueLabel.textWrappingMode = TextWrappingModes.NoWrap;
+            statValues.Add(valueLabel);
+            Image(Rect(stats, "Divider" + i, x, y + 58, 288, 1), new Color(0.3f, .25f, .2f, .25f));
+        }
+    }
+
+    private void BuildSkillSlots(Transform parent, TMP_FontAsset font)
+    {
+        TMP_FontAsset levelFont = font != null ? font : TMP_Settings.defaultFontAsset;
+        if (levelFont != null && levelFont.material != null)
+        {
+            skillLevelMaterial = new Material(levelFont.material);
+            skillLevelMaterial.SetColor(ShaderUtilities.ID_OutlineColor, Color.black);
+            skillLevelMaterial.SetFloat(ShaderUtilities.ID_OutlineWidth, .15f);
+            skillLevelMaterial.EnableKeyword(ShaderUtilities.Keyword_Outline);
+        }
+        Header(parent, "공격 스킬", 20, 15, 165, new Color32(250, 147, 204, 255), font);
+        Header(parent, "전략 스킬", 594, 15, 165, new Color32(195, 234, 248, 255), font);
+        for (int i = 0; i < PlayerLoadout.AttackCapacity; i++)
+        {
+            int index = i;
+            var cell = new Cell(Rect(parent, "AttackSlot" + i, 20 + i % 4 * 132, 86 + i / 4 * 180, 110, 157),
+                font, true, skillLevelMaterial);
+            cell.SetAction(() => ShowSkillDetails(loadout?.GetAttackSkill(index)));
+            attacks.Add(cell);
+        }
+        for (int i = 0; i < PlayerLoadout.TacticalCapacity; i++)
+        {
+            int index = i;
+            var cell = new Cell(Rect(parent, "TacticalSlot" + i, 594 + i % 3 * 132, 86 + i / 3 * 180, 110, 157),
+                font, true, skillLevelMaterial);
+            cell.SetAction(() => ShowSkillDetails(loadout?.GetTacticalSkill(index)));
+            tacticals.Add(cell);
+        }
     }
 
     private static void Header(Transform parent, string title, float x, float y, float width, Color color, TMP_FontAsset font)
     {
-        var rect = Rect(parent, title, x, y, width, 36);
+        var rect = Rect(parent, title, x, y, width, 53);
         Image(rect, color);
         Text(Stretch(rect, "Heading"), title, font, 32).fontStyle = FontStyles.Bold;
+    }
+
+    private void BuildSkillDetails(Transform parent, TMP_FontAsset font)
+    {
+        skillDetailsRoot = Stretch(parent, "SkillDetails").gameObject;
+        Image((RectTransform)skillDetailsRoot.transform, new Color(0, 0, 0, .72f), true);
+        var body = Rect(skillDetailsRoot.transform, "Body", 310, 8, 380, 484);
+        Image(body, Navy, true);
+        skillDetailsInput = body.gameObject.AddComponent<CanvasGroup>();
+        skillCard = new LevelUpSelectionPanel.Card(Rect(body, "SkillCard", 72, 14, 856, 377), font, null,
+            () => ShowNotice(skillCard.Data.Name, LevelUpSelectionPanel.DescribeDetails(skillCard.Data)));
+        removalCount = Text(Rect(body, "RemovalCount", 72, 394, 856, 38), "", font, 19, Color.white);
+        equipButton = Button(Rect(body, "Equip", 72, 439, 270, 48), "장착", font,
+            new Color32(119, 238, 186, 255), ToggleSelectedSkill);
+        equipLabel = equipButton.GetComponentInChildren<TMP_Text>();
+        removeButton = Button(Rect(body, "Remove", 365, 439, 270, 48), "제거", font,
+            new Color32(255, 116, 132, 255), RequestRemoval);
+        Button(Rect(body, "Exit", 658, 439, 270, 48), "나가기", font,
+            new Color32(221, 228, 231, 255), CloseSkillDetails);
+
+        noticeRoot = Stretch(skillDetailsRoot.transform, "SkillNotice").gameObject;
+        Image((RectTransform)noticeRoot.transform, new Color(0, 0, 0, .78f), true);
+        var notice = Rect(noticeRoot.transform, "Panel", 270, 91, 460, 318);
+        Image(notice, Navy, true);
+        noticeTitle = Text(Rect(notice, "Title", 65, 25, 870, 66), "", font, 30, Color.white);
+        noticeText = Text(Rect(notice, "Text", 70, 102, 860, 286), "", font, 22, Color.white);
+        noticeCancel = Button(Rect(notice, "Cancel", 100, 410, 340, 60), "취소", font,
+            new Color32(221, 228, 231, 255), CloseNotice);
+        noticeConfirm = Button(Rect(notice, "Confirm", 560, 410, 340, 60), "확인", font,
+            new Color32(113, 247, 255, 255), ConfirmNotice);
+        noticeRoot.SetActive(false);
+        skillDetailsRoot.SetActive(false);
+    }
+
+    private void ShowSkillDetails(Data.SkillData skill)
+    {
+        if (skill == null) return;
+        selectedSkill = skill;
+        skillCard.Show(CombatPopupController.CreateOwnedSkillCard(skill), false);
+        RefreshSkillDetails();
+        skillDetailsRoot.SetActive(true);
+        mainInput.interactable = false;
+        backButton.gameObject.SetActive(false);
+        equipButton.Select();
+    }
+
+    private void RefreshSkillDetails()
+    {
+        if (selectedSkill == null) return;
+        if (!loadout.Owns(selectedSkill.DataId))
+        {
+            CloseSkillDetails();
+            return;
+        }
+        bool equipped = loadout.IsSkillEquipped(selectedSkill.DataId);
+        equipLabel.text = equipped ? "장착 해제" : "장착";
+        equipButton.interactable = equipped || CanEquip(selectedSkill, out _);
+        removalCount.text = $"남은 제거 횟수 {loadout.RemainingSkillRemovals}/{PlayerLoadout.SkillRemovalLimit}";
+    }
+
+    private void ToggleSelectedSkill()
+    {
+        if (selectedSkill == null) return;
+        int id = selectedSkill.DataId;
+        bool canEquip = CanEquip(selectedSkill, out PlayerSkillButton button);
+        if (loadout.IsSkillEquipped(id)) loadout.TryUnequip(button);
+        else if (canEquip) loadout.TryEquip(button, id);
+    }
+
+    private void RequestRemoval()
+    {
+        if (selectedSkill == null) return;
+        int id = selectedSkill.DataId;
+        if (loadout.IsSkillEquipped(id))
+            ShowNotice("스킬 제거", "장착을 해제한 뒤 제거할 수 있습니다.");
+        else if (loadout.RemainingSkillRemovals == 0)
+            ShowNotice("스킬 제거", "이번 판에 남은 제거 횟수가 없습니다.");
+        else
+            ShowNotice("스킬 제거", $"{selectedSkill.Name} 스킬을 제거할까요?\n이번 판의 레벨업 선택지에 다시 등장하지 않습니다.",
+                () => loadout.TryRemoveSkillForRun(id));
+    }
+
+    private void ShowNotice(string title, string message, Action confirmed = null)
+    {
+        confirmRemoval = confirmed;
+        noticeTitle.text = title;
+        noticeText.text = message;
+        noticeCancel.gameObject.SetActive(confirmed != null);
+        noticeRoot.SetActive(true);
+        skillDetailsInput.interactable = false;
+        (confirmed != null ? noticeCancel : noticeConfirm).Select();
+    }
+
+    private void ConfirmNotice()
+    {
+        Action confirmed = confirmRemoval;
+        CloseNotice();
+        confirmed?.Invoke();
+    }
+
+    private void CloseNotice()
+    {
+        confirmRemoval = null;
+        noticeRoot.SetActive(false);
+        skillDetailsInput.interactable = true;
+        if (skillDetailsRoot.activeInHierarchy) removeButton.Select();
+    }
+
+    private void CloseSkillDetails()
+    {
+        selectedSkill = null;
+        skillDetailsRoot.SetActive(false);
+        CloseNotice();
+        mainInput.interactable = true;
+        if (!OptionsVisible)
+        {
+            backButton.gameObject.SetActive(true);
+            if (isActiveAndEnabled) backButton.Select();
+        }
+    }
+
+    internal bool TryCloseOverlay()
+    {
+        if (noticeRoot != null && noticeRoot.activeSelf) CloseNotice();
+        else if (skillDetailsRoot != null && skillDetailsRoot.activeSelf) CloseSkillDetails();
+        else if (OptionsVisible) HideOptions();
+        else return false;
+        return true;
     }
 
     private void BuildOptions(Transform parent, TMP_FontAsset font)
@@ -209,6 +404,7 @@ public sealed class PlayerStatusPanel : MonoBehaviour
     public void ShowOptions()
     {
         if (optionsRoot == null) return;
+        CloseSkillDetails();
         var sound = Managers.Sound;
         master.SetValueWithoutNotify(sound.MasterVolume); masterValue.text = Percent(master.value);
         bgm.SetValueWithoutNotify(sound.GetVolume(Define.ESound.Bgm)); bgmValue.text = Percent(bgm.value);
@@ -238,11 +434,10 @@ public sealed class PlayerStatusPanel : MonoBehaviour
         for (int i = 0; i < attacks.Count; i++)
         {
             var skill = loadout?.GetAttackSkill(i);
-            bool canEquip = TryGetAttackButton(skill, out _);
             bool equipped = skill != null && (skill.DataId == lightSkillId || skill.DataId == heavySkillId);
             int level = skill != null ? loadout.GetAttackSkillStack(skill.DataId) : 0;
             ShowSkill(attacks[i], skill, level, i >= (loadout?.UnlockedAttackSlots ?? 6), equipped);
-            attacks[i].SetInteractable(canEquip);
+            attacks[i].SetInteractable(skill != null);
         }
         for (int i = 0; i < tacticals.Count; i++)
         {
@@ -251,47 +446,42 @@ public sealed class PlayerStatusPanel : MonoBehaviour
             ShowSkill(tacticals[i], skill, skill != null ? 1 : 0, false, equipped);
             tacticals[i].SetInteractable(skill != null && skill.DataId >= 30000 && skill.DataId < 40000);
         }
-        relicRow.Refresh(loadout?.Relics);
-        augmentRow.Refresh(loadout?.Augments);
+        relicGrid.Refresh(loadout?.Relics);
+        var augments = loadout?.Augments;
+        augmentSection.SetActive(augments != null && augments.Count > 0);
+        if (augmentSection.activeSelf) augmentGrid.Refresh(augments);
+        RefreshSkillDetails();
     }
 
     private static void ShowSkill(Cell cell, Data.SkillData skill, int level, bool locked, bool equipped)
     {
         Color? rarityColor = null;
-        if (skill != null && CombatSkillTable.TryGet(skill.DataId, out CombatSkillRecord record)
-            && CombatSkillTable.TryGetRarity(record.GetRarityId(), out SkillRarityRecord rarity)
-            && !string.IsNullOrEmpty(rarity.ColorHex)
-            && ColorUtility.TryParseHtmlString(rarity.ColorHex, out Color color))
-            rarityColor = color;
         bool utility = skill != null && skill.DataId >= 30000 && skill.DataId < 40000;
-        cell.Show(skill?.Name, SkillIcon(skill), locked, equipped, level, rarityColor, utility);
+        Sprite elementIcon = null;
+        if (skill != null && CombatSkillTable.TryGet(skill.DataId, out CombatSkillRecord record))
+        {
+            if (CombatSkillTable.TryGetRarity(record.GetRarityId(), out SkillRarityRecord rarity)
+                && ColorUtility.TryParseHtmlString(rarity.ColorHex, out Color color))
+                rarityColor = color;
+            if (!utility) elementIcon = StatusPanelUI.ElementIcon(record.Element);
+        }
+        string keyword = skill != null && !utility ? CombatPopupController.SkillKeyword(skill.DataId) : null;
+        cell.Show(skill?.Name, SkillIcon(skill), locked, equipped, level, rarityColor, utility, elementIcon, keyword);
     }
-    private void ToggleAttackSkill(int index)
-    {
-        var skill = loadout?.GetAttackSkill(index);
-        if (!TryGetAttackButton(skill, out PlayerSkillButton button)) return;
-        if (loadout.GetEquippedSkillId(button) == skill.DataId)
-            loadout.TryUnequip(button);
-        else
-            loadout.TryEquip(button, skill.DataId);
-    }
-    private static bool TryGetAttackButton(Data.SkillData skill, out PlayerSkillButton button)
+
+    private static bool CanEquip(Data.SkillData skill, out PlayerSkillButton button)
     {
         button = PlayerSkillButton.Light;
-        if (skill == null || skill.DataId < 10000 || skill.DataId >= 30000) return false;
+        if (skill.DataId < 10000 || skill.DataId >= 40000) return false;
         if (skill.DataId < 20000) return true;
+        if (skill.DataId >= 30000)
+        {
+            button = PlayerSkillButton.Tactical;
+            return true;
+        }
         button = PlayerSkillButton.Heavy;
         return CombatSkillTable.TryGet(skill.DataId, out CombatSkillRecord record)
             && LightSkillCatalog.TryCreateHeavy(record, out _);
-    }
-    private void ToggleTacticalSkill(int index)
-    {
-        var skill = loadout?.GetTacticalSkill(index);
-        if (skill == null || skill.DataId < 30000 || skill.DataId >= 40000) return;
-        if (loadout.GetEquippedSkillId(PlayerSkillButton.Tactical) == skill.DataId)
-            loadout.TryUnequip(PlayerSkillButton.Tactical);
-        else
-            loadout.TryEquip(PlayerSkillButton.Tactical, skill.DataId);
     }
     private static Sprite SkillIcon(Data.SkillData skill) => skill != null
         ? SkillCardIcons.Get(skill.DataId, skill.IconLabel) : null;
@@ -342,12 +532,20 @@ public sealed class PlayerStatusPanel : MonoBehaviour
         subscribed = false;
     }
     private void OnEnable() { Subscribe(); if (mainRoot != null) Canvas.ForceUpdateCanvases(); Refresh(); }
-    private void OnDisable() { Unsubscribe(); }
-    private void OnDestroy() { Unsubscribe(); }
+    private void OnDisable()
+    {
+        Unsubscribe();
+        if (skillDetailsRoot != null) CloseSkillDetails();
+    }
+    private void OnDestroy()
+    {
+        Unsubscribe();
+        if (skillLevelMaterial != null) Destroy(skillLevelMaterial);
+    }
     private void LateUpdate()
     {
         if (contentRoot == null) return;
-        relicRow?.Layout();
-        augmentRow?.Layout();
+        relicGrid.Layout();
+        if (augmentSection.activeInHierarchy) augmentGrid.Layout();
     }
 }

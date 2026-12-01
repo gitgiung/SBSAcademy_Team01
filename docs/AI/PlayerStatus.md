@@ -1,36 +1,19 @@
-# 일시정지 상태창과 보유 데이터
+# 일시정지 메뉴와 보유 데이터
 
 ## 직접 확인
 
-1. Unity 컴파일 완료 후 Console을 확인한다. MainTestScene에서 직접 확인하려면 Tools > Play From Title 옵션을 끄고 Play한다.
-2. 오른쪽 위 기존 일시정지 버튼을 누른다. 기존 CombatPausePopup 내부가 참고 이미지의 상태창으로 구성된다. 왼쪽 스탯, 공격 8칸(기본6·잠금2), 유물·증강 가로 목록, 전략5칸, 오른쪽 위 설정과 우하단 뒤로가기가 보인다.
-3. 이동·공격·스폰이 멈추는지 확인한다. 뒤로가기를 누르면 기존 팝업 스택 규칙으로 닫히고 전투가 재개된다. 다른 전투 팝업이 아래에 있으면 계속 정지하는 것이 정상이다.
-4. 톱니 버튼을 눌러 음량 설정으로 들어간다. 전체·배경 음악·효과음 슬라이더는 즉시 적용된다. 여기의 뒤로가기는 상태창으로 돌아갈 뿐 전투를 재개하지 않는다. 키보드/패드는 진입 시 전체 음량, 복귀 시 상태창 뒤로가기 버튼이 선택된다.
-5. 상태창을 여러 번 열어도 UI와 리스너가 중복되지 않아야 한다. 기존 창을 외부에서 비활성화하거나 UI.Clear로 정리해도 이전 전투 정지 해제 계약을 따른다.
-6. 실제 보유 데이터가 없으면 빈 칸으로 표시된다. 확인용 스킬을 자동 지급하지 않는다. Play 중 PlayerData의 Loadout > Attack Skills 첫 항목에 실제 표의 DataId=10001, Name=불꽃 탄환을 넣고 창을 다시 열면 해당 이름이 표시된다. 이 임시 설정은 Play 종료 후 저장하지 않는다. 실행/획득을 확인하는 절차는 아니다.
-7. 유물·증강을 8개 넘게 획득하면 가로 드래그나 스크롤바로 뒤 항목을 확인한다. 각 목록은 실제 보유 데이터만 채우며 최대60개까지 지원한다.
-8. 자동 검증은 Tools > Play From Title 비활성화 → Window > General > Test Runner → PlayMode → PlayerStatusTests → Run Selected.
+1. Unity에서 컴파일이 끝나면 `Tools > Play From Title`을 끄고 `MainScene`에서 `Play`를 누른다. 오른쪽 위 일시정지 버튼을 누르면 스킬 탭이 열리고 전투가 멈춘다.
+2. 스킬 탭에서 공격 8칸(기본 6칸, 잠금 2칸)과 전략 5칸을 확인한다. 일반·집중 스킬의 왼쪽 위 원에는 속성 아이콘이 있고 전략에는 속성 표시가 없다. 스탯 탭에는 현재 레벨과 상태가 표시되고, 유물 탭에서는 유물 8칸이 4열 2행으로 보인다. 유물 8개를 넘기면 가로 스크롤로 다음 항목을 본다. 보유한 증강은 유물 탭의 하단에서 확인할 수 있다.
+3. 이번 판에서 처음 얻는 일반·집중·전략 스킬이 각각 자동 장착되는지 확인한다. 같은 종류의 이후 스킬은 아이콘을 눌러 상세 카드를 열고 `장착`을 눌러 기존 장착을 교체한다. `장착 해제` 후에는 스킬이 목록에 남는다.
+4. 장착 중 `제거`를 누르면 장착 해제 안내가 뜬다. 장착 해제 후 `제거`를 눌러 확인 단계에서 `취소`와 `확인`을 각각 확인한다. 제거에 성공하면 목록에서 사라지고 남은 횟수가 하나 줄어든다. 한 판에 총 3회이며, 제거한 스킬은 그 판의 레벨업 선택지와 리롤에서 제외된다.
+5. 카드의 `나가기`는 스킬 탭으로 돌아가고, 메뉴의 `뒤로가기`는 전투를 재개한다. 톱니바퀴에서는 전체·배경 음악·효과음, 조작 위치, 스크린샷을 사용할 수 있다.
+6. 자동 검증은 `Window > General > Test Runner > PlayMode`에서 `LevelUpPopupTests`와 `InventoryBadgeFollowsEquippingSwappingAndUnequippingIconSkills`를 실행한다.
 
-오류가 있으면 Console 첫 오류와 테스트 이름을 확인한다. 창이 예전 모양이면 CombatUI의 CombatPopupController에 연결된 Pause Popup의 ContentRoot/CloseButton 참조를 확인한다. 데이터가 없으면 Controller의 Status Player를 같은 씬 Player로 지정하거나 해당 PlayerData.Loadout을 확인한다. 아이콘 주소가 아직 없거나 사전 로딩되지 않았으면 이름을 표시한다. 한글 글꼴은 기존 Assets/UI/Fonts의 NanumGothic Combat SDF를 사용한다.
+문제가 있으면 Console의 첫 오류를 확인한다. 메뉴가 열리지 않으면 `CombatUI`의 `CombatPopupController` 및 `Pause Popup`의 `ContentRoot`와 `CloseButton`을 확인한다. 스킬·스탯이 표시되지 않으면 같은 씬의 `Player Data > Loadout`과 전투 스킬 표를 확인한다.
 
 ## 데이터와 책임
 
-- PlayerData.Loadout은 한 플레이어의 보유/장착 상태다. 새 전역 인벤토리 매니저는 없다.
-- PlayerLoadout.TryAddAttackSkill(Data.SkillData): ID 10000~29999 범위의 보유 공격 스킬을 빈 활성 슬롯에 추가한다. 중복·잠금·초과 획득은 거절한다.
-- UnlockAttackSlot(): 활성6→7→8 한 칸씩 해금한다. 유물·증강 효과 발동부가 호출할 API이며 조건이나 효과를 자동 생성하지 않는다.
-- TryAddTacticalSkill(Data.SkillData): ID30000~39999의 전략 스킬을 최대5개까지 보유한다.
-- TryEquip(PlayerSkillButton.Light/Heavy/Tactical, id): 보유한 같은 분류의 스킬 하나만 해당 버튼에 연결한다. 약10000대·강20000대·전략30000대는 실제 표의 분류다. RemoveSkill은 해당 장착 참조도 정리한다.
-- TryAddRelic/ TryAddAugment(PlayerOwnedItem): 실제 획득한 유물/증강 이름·아이콘·ID를 각각 최대60개 목록에 추가한다. 고유 효과·합성·보상은 실행하지 않는다.
-- Changed로 열린 상태창을 갱신한다. 닫힌 동안에는 구독을 해제하고 다시 열 때 현재 상태를 읽는다. HP/MP/EXP 이벤트는 실제 스탯 표시를 갱신한다.
-- CombatPopupController는 기존 전투 정지를 소유한다. PlayerStatusPanel은 조회 UI와 내부 옵션 전환만 소유한다. 기존 CloseButton을 재사용하며 새로운 정지 관리자·팝업 스택을 만들지 않는다.
-- SoundManager.MasterVolume은 AudioListener 전체 음량, SetVolume(Bgm/Effect)은 기존 채널 AudioSource 음량이다. 현재 Managers 수명/씬 재초기화 동안 채널 값을 유지한다. 앱 재시작 영구 저장은 추가하지 않았다.
-
-## 미정 사항과 범위
-
-스탯은 현재 모델의 HP/MP, 피해량, 이동속도, MP 회복량만 표시한다. 방어력·체력 재생·속성 피해 보정·쿨타임 보정·투사체 보정·방어막·획득 보정 등 모델이 없는 항목은 —로 남긴다. 그림 속 예시 숫자를 게임 수치로 사용하지 않는다.
-
-이번 작업은 3단계 중 보유/장착 상태와 일시정지 조회·음량 옵션이다. 개별 패시브 발사와 액티브 버튼·약공격 애니메이션/타격은 아직 연결하지 않았다. 현재 기본 Bullet은 이전 경로로 발사된다. 상태창 슬롯은 조회용이며 클릭으로 임의 장착/제거하지 않는다.
-
-SkillDatatable.xlsx의 약공격은 10001~10021 전투 수치가 채워져 있다. 2026-11-03에 추가한 불속성 10008~10017과 강공격 20006~20015에 더해, 2026-11-04에 기존 10002~10007과 다른 속성 기본 탄환 10018~10021의 수치를 채웠다. 강공격 20001~20005와 전략 스킬은 여전히 비용·피해 계수가 비어 있다. 스킬별 아이콘 46장과 레어도 테두리 7장이 `Assets/2.Resources/Art/SkillIcons`에 있다. 아이콘은 문양만 있고 테두리는 `Skill_Rarity`의 공통 프레임을 쓴다. 스킬 표의 Skill_Icon에 아이콘 경로가 있다. 애니메이션, 프리팹, 사운드는 비어 있다. 향후 실제 스킬 실행 데이터를 기존 Data.SkillData 로딩 경로로 전달해야 한다. FusionSkilltable의 태양 검(10007)은 화염 강타(10003) 만렙과 그 패시브 카드 획득이다. 플레어 탄환은 퓨전 재료가 아니다. 원본 표의 Cooldawn 컬럼도 변환 시 명시적으로 매핑해야 한다.
-
-씬/프리팹을 재저장하지 않으며 빈 Pause ContentRoot에 런타임 UI를 한 번 구성한다. 따라서 비실행 상태의 원본 CombatUI 프리팹에는 예전 기본 패널이 보일 수 있다. 실제 표시와 검증 미리보기는 Play 상태 기준이다.
+- `PlayerData.Loadout`이 이번 판의 보유, 장착, 첫 획득 여부, 제거 기록을 관리한다. 공격 ID 10000대는 일반 마법, 20000대는 집중 마법, 30000대는 전략 스킬이다. `TryEquip`은 같은 분류의 보유 스킬을 장착하고 `TryUnequip`은 소유권을 보존한다. `TryRemoveSkillForRun`은 장착 여부와 횟수를 검사하고 성공한 제거를 기록한다.
+- `UnlockAttackSlot`은 활성 공격 슬롯을 한 칸씩 해금한다. `TryAddRelic`과 `TryAddAugment`는 각각 최대 60개까지 저장한다.
+- `CombatPopupController`가 최초 추첨과 리롤을 처리하고 팝업의 전투 정지를 관리한다. `PlayerStatusPanel`이 탭·상세 카드·옵션을 표시한다. 상세 카드의 뷰는 레벨업과 공유하고, 현재 스킬 설명을 표시한다.
+- 실행 중 기존 팝업의 `ContentRoot`에 메뉴를 구성한다. 에디터에서 프리팹을 열고 배치한 기본 패널과 실행 중 메뉴의 모양은 다를 수 있다.

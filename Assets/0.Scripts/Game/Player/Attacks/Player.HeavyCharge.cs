@@ -5,7 +5,7 @@ using UnityEngine.UI;
 
 public sealed partial class Player
 {
-    [Header("강공격 차징")]
+    [Header("집중 마법 차징")]
     [SerializeField] private Button heavyAttackButton;
     [SerializeField] private PlayerHeavyChargeSettings heavyChargeSettings = new PlayerHeavyChargeSettings();
     private PlayerHeavyCharge heavyCharge;

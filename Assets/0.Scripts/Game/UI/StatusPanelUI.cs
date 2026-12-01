@@ -10,6 +10,7 @@ internal static class StatusPanelUI
     internal static readonly Color Navy = new Color32(10, 10, 35, 255);
     internal static readonly Color Ink = new Color32(13, 42, 49, 255);
     internal static readonly Color CommonSkillFrameColor = new Color32(184, 178, 196, 255);
+    private static readonly Dictionary<string, Sprite> elementIcons = new Dictionary<string, Sprite>();
     private static Sprite rounded;
     internal static Sprite Rounded
     {
@@ -30,6 +31,52 @@ internal static class StatusPanelUI
             return rounded;
         }
     }
+
+    internal static Sprite ElementIcon(string element)
+    {
+        if (string.IsNullOrEmpty(element)) return null;
+        if (elementIcons.TryGetValue(element, out Sprite cached) && cached != null) return cached;
+        string glyph = element switch
+        {
+            "ELEM_FIRE" => "....#..../...##..../...###.../.#.###.#./.#######./####.####/###...###/.###.###./..#####..",
+            "ELEM_WATER" => "....#..../...###.../...###.../..#####../.##.####./.##.####./.#######./..#####../...###...",
+            "ELEM_EARTH" => "........./.....#.../....###../..#.###../.#######./#########/###.#####/#########/.........",
+            "ELEM_ICE" => "#...#...#/.#..#..#./..#.#.#../...###.../#########/...###.../..#.#.#../.#..#..#./#...#...#",
+            "ELEM_LIGHTNING" => ".....###./....###../...###.../..######./.######../....##.../...##..../..##...../..#......",
+            "ELEM_WIND" => "........./.....##../....#..#./########./........./######.../......#../....##.../.........",
+            "ELEM_ENERGY" => "....#..../....#..../.#..#..#./..#####../#########/..#####../.#..#..#./....#..../....#....",
+            "ELEM_PHYSICAL" => ".......##/......##./.....##../....##.../.#..#..../..##...../..##...../.#..#..../#........",
+            _ => null
+        };
+        if (glyph == null) return null;
+        const int size = 15;
+        const int center = size / 2;
+        var pixels = new Color32[size * size];
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                int radiusSquared = (x - center) * (x - center) + (y - center) * (y - center);
+                if (radiusSquared <= 53)
+                    pixels[y * size + x] = radiusSquared > 40
+                        ? new Color32(145, 222, 255, 255) : new Color32(29, 81, 130, 255);
+            }
+        string[] rows = glyph.Split('/');
+        for (int y = 0; y < rows.Length; y++)
+            for (int x = 0; x < rows[y].Length; x++)
+                if (rows[y][x] == '#') pixels[(11 - y) * size + x + 3] = new Color32(240, 251, 255, 255);
+        var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+        {
+            name = element, filterMode = FilterMode.Point, hideFlags = HideFlags.HideAndDontSave
+        };
+        texture.SetPixels32(pixels);
+        texture.Apply(false, true);
+        Sprite icon = Sprite.Create(texture, new Rect(0, 0, size, size), Vector2.one * .5f, 100f, 0, SpriteMeshType.FullRect);
+        icon.name = element;
+        icon.hideFlags = HideFlags.HideAndDontSave;
+        elementIcons[element] = icon;
+        return icon;
+    }
+
     internal static RectTransform Rect(Transform parent, string name, float x, float y, float width, float height)
     {
         var go = new GameObject(name, typeof(RectTransform));
@@ -108,6 +155,8 @@ internal static class StatusPanelUI
         private readonly Image icon;
         private readonly TMP_Text label;
         private readonly TMP_Text skillLevelLabel;
+        private readonly TMP_Text skillKeyword;
+        private readonly Image elementBadge;
         private readonly RectTransform equippedBadge;
         private readonly RectTransform utilityFrame;
         private Button button;
@@ -122,7 +171,7 @@ internal static class StatusPanelUI
         {
             if (button != null) button.interactable = value;
         }
-        internal Cell(RectTransform rect, TMP_FontAsset font, bool showSkillDetails = false)
+        internal Cell(RectTransform rect, TMP_FontAsset font, bool showSkillDetails = false, Material levelMaterial = null)
         {
             Rect = rect;
             background = Image(rect, new Color32(231, 232, 231, 255));
@@ -132,7 +181,7 @@ internal static class StatusPanelUI
             icon = Image(StatusPanelUI.Rect(rect, "Icon", 100, 30, 800, 350), Color.white);
             icon.type = UnityEngine.UI.Image.Type.Simple;
             icon.preserveAspect = true;
-            label = Text(StatusPanelUI.Rect(rect, "Name", 45, 20, 910, 460), "", font, 19);
+            label = Text(StatusPanelUI.Rect(rect, showSkillDetails ? "Locked" : "Name", 45, 20, 910, 460), "", font, 19);
             label.textWrappingMode = TextWrappingModes.NoWrap;
             if (showSkillDetails)
             {
@@ -143,9 +192,23 @@ internal static class StatusPanelUI
                 rect.gameObject.AddComponent<RectMask2D>();
                 utilityFrame = SkillFrame(rect, "UtilityFrame");
                 utilityFrame.gameObject.SetActive(false);
-                skillLevelLabel = Text(StatusPanelUI.Rect(rect, "SkillLevel", 45, 368, 910, 89), "", font, 16, Ink);
+                skillLevelLabel = Text(StatusPanelUI.Rect(rect, "SkillLevel", 70, 365, 470, 97), "", font,
+                    16, Color.white, TextAlignmentOptions.BottomLeft);
                 skillLevelLabel.fontStyle = FontStyles.Bold;
-                equippedBadge = StatusPanelUI.Rect(rect, "EquippedBadge", 100, 35, 800, 133);
+                skillLevelLabel.textWrappingMode = TextWrappingModes.NoWrap;
+                if (levelMaterial != null) skillLevelLabel.fontSharedMaterial = levelMaterial;
+                var keywordBadge = StatusPanelUI.Rect(rect, "Keyword", 570, 370, 375, 105);
+                Image(keywordBadge, new Color32(220, 241, 255, 255));
+                skillKeyword = Text(Stretch(keywordBadge, "Label"), "", font, 15, Ink);
+                skillKeyword.fontStyle = FontStyles.Bold;
+                skillKeyword.fontSizeMin = UiFontScale.Size(8);
+                skillKeyword.textWrappingMode = TextWrappingModes.NoWrap;
+                keywordBadge.gameObject.SetActive(false);
+                elementBadge = Image(StatusPanelUI.Rect(rect, "ElementBadge", 38, 21, 300, 148), Color.white);
+                elementBadge.type = UnityEngine.UI.Image.Type.Simple;
+                elementBadge.preserveAspect = true;
+                elementBadge.enabled = false;
+                equippedBadge = StatusPanelUI.Rect(rect, "EquippedBadge", 362, 35, 590, 133);
                 var badge = Image(equippedBadge, new Color32(119, 238, 186, 255));
                 badge.sprite = null;
                 badge.type = UnityEngine.UI.Image.Type.Simple;
@@ -157,7 +220,7 @@ internal static class StatusPanelUI
             }
         }
         internal void Show(string name, Sprite sprite = null, bool locked = false, bool equipped = false,
-            int skillLevel = 0, Color? rarityColor = null, bool utility = false)
+            int skillLevel = 0, Color? rarityColor = null, bool utility = false, Sprite elementIcon = null, string keyword = null)
         {
             background.color = locked ? new Color32(47, 51, 66, 255)
                 : equipped ? new Color32(119, 238, 186, 255) : new Color32(231, 232, 231, 255);
@@ -176,10 +239,13 @@ internal static class StatusPanelUI
                 outline.effectColor = owned ? rarityColor ?? Ink : Ink;
                 outline.effectDistance = owned && rarityColor.HasValue ? new Vector2(2, -2) : new Vector2(1, -1);
                 skillLevelLabel.text = owned ? $"Lv.{skillLevel}" : "";
+                skillKeyword.text = keyword;
+                skillKeyword.transform.parent.gameObject.SetActive(owned && !string.IsNullOrEmpty(keyword));
+                elementBadge.sprite = elementIcon;
+                elementBadge.enabled = owned && elementIcon != null;
                 equippedBadge.gameObject.SetActive(owned && equipped);
-                label.text = locked ? "잠김" : name ?? "";
-                label.rectTransform.anchorMin = new Vector2(.045f, owned ? .29f : .04f);
-                label.rectTransform.anchorMax = new Vector2(.955f, icon.enabled ? .45f : owned && equipped ? .65f : .96f);
+                label.text = locked ? "잠김" : "";
+                label.gameObject.SetActive(locked);
                 return;
             }
             label.text = locked ? "잠김" : equipped ? "[장착]\n" + name : name ?? "";
@@ -187,20 +253,24 @@ internal static class StatusPanelUI
             label.rectTransform.anchorMax = new Vector2(.955f, sprite != null ? .25f : .96f);
         }
     }
-    internal sealed class ItemRow
+    internal sealed class ItemGrid
     {
         private readonly ScrollRect scroll;
         private readonly RectTransform viewport;
         private readonly RectTransform content;
         private readonly TMP_FontAsset font;
         private readonly List<Cell> cells = new List<Cell>();
-        private int count = 8;
+        private readonly int visibleColumns;
+        private readonly int rows;
+        private int count;
         private int lastCount = -1;
-        private float lastWidth = -1;
-        internal ItemRow(Transform parent, string name, float y, TMP_FontAsset font)
+        private Vector2 lastSize;
+        internal ItemGrid(Transform parent, string name, TMP_FontAsset font, int visibleColumns, int rows)
         {
             this.font = font;
-            var root = Rect(parent, name, 172, y, 565, 60);
+            this.visibleColumns = visibleColumns;
+            this.rows = rows;
+            var root = Rect(parent, name, 0, 0, 1000, 444);
             scroll = root.gameObject.AddComponent<ScrollRect>();
             scroll.horizontal = true;
             scroll.vertical = false;
@@ -214,7 +284,7 @@ internal static class StatusPanelUI
             content.pivot = new Vector2(0, .5f);
             scroll.viewport = viewport;
             scroll.content = content;
-            var barRect = Rect(parent, name + "Scrollbar", 175, y + 77, 560, 9);
+            var barRect = Rect(parent, name + "Scrollbar", 0, 460, 1000, 32);
             Image(barRect, new Color32(185, 193, 198, 255), true);
             var bar = barRect.gameObject.AddComponent<Scrollbar>();
             var handle = Image(Stretch(barRect, "Handle"), new Color32(50, 232, 183, 255), true);
@@ -225,7 +295,7 @@ internal static class StatusPanelUI
         }
         internal void Refresh(IReadOnlyList<PlayerOwnedItem> items)
         {
-            count = Mathf.Max(8, items != null ? items.Count : 0);
+            count = Mathf.Max(visibleColumns * rows, items != null ? items.Count : 0);
             while (cells.Count < count)
                 cells.Add(new Cell(Stretch(content, "Item" + cells.Count), font));
             for (int i = 0; i < cells.Count; i++)
@@ -238,18 +308,24 @@ internal static class StatusPanelUI
         }
         internal void Layout()
         {
-            float width = Mathf.Max(1, viewport.rect.width) * count / 8f;
-            if (lastCount == count && Mathf.Approximately(lastWidth, width)) return;
-            lastWidth = width;
+            Vector2 size = viewport.rect.size;
+            if (lastCount == count && lastSize == size) return;
+            lastSize = size;
             lastCount = count;
-            content.sizeDelta = new Vector2(width, 0);
+            int pageCapacity = visibleColumns * rows;
+            int pages = Mathf.Max(1, Mathf.CeilToInt((float)count / pageCapacity));
+            int columns = pages * visibleColumns;
+            content.sizeDelta = new Vector2(Mathf.Max(1, size.x) * pages, 0);
+            float cellSize = Mathf.Max(1, Mathf.Min(size.x / visibleColumns, size.y / rows) - 8);
             for (int i = 0; i < count && i < cells.Count; i++)
             {
                 var rect = cells[i].Rect;
-                rect.anchorMin = new Vector2((float)i / count, 0);
-                rect.anchorMax = new Vector2((float)(i + 1) / count, 1);
-                rect.offsetMin = new Vector2(4, 0);
-                rect.offsetMax = new Vector2(-4, 0);
+                int pageIndex = i % pageCapacity;
+                int column = i / pageCapacity * visibleColumns + pageIndex % visibleColumns;
+                int row = pageIndex / visibleColumns;
+                rect.anchorMin = rect.anchorMax = new Vector2((column + .5f) / columns, 1f - (row + .5f) / rows);
+                rect.anchoredPosition = Vector2.zero;
+                rect.sizeDelta = Vector2.one * cellSize;
             }
         }
     }

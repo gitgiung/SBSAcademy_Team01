@@ -89,6 +89,52 @@ internal static class Program
             Check(!l.HasFreeTacticalSlot);
             Check(!l.TryAddTacticalSkill(new Data.SkillData { DataId = 30007, Name = "수호 기도" }));
         });
+        Test("first acquisition equips each kind and publishes the equipped state once", () => {
+            var l = new PlayerLoadout();
+            int changes = 0;
+            l.Changed += () => changes++;
+            Check(l.TryAddOrUpgradeAttackSkill(new Data.SkillData { DataId = 10001 }));
+            Check(l.TryAddAttackSkill(new Data.SkillData { DataId = 20001 }));
+            Check(l.TryAddTacticalSkill(new Data.SkillData { DataId = 30001 }));
+            Check(l.GetEquippedSkillId(PlayerSkillButton.Light) == 10001);
+            Check(l.GetEquippedSkillId(PlayerSkillButton.Heavy) == 20001);
+            Check(l.GetEquippedSkillId(PlayerSkillButton.Tactical) == 30001);
+            Check(changes == 3);
+        });
+        Test("another acquisition does not fill a deliberately emptied slot", () => {
+            var l = Owned();
+            Check(l.TryAddTacticalSkill(new Data.SkillData { DataId = 30001 }));
+            Check(Unequip(l, PlayerSkillButton.Light));
+            Check(Unequip(l, PlayerSkillButton.Tactical));
+            Check(l.TryAddAttackSkill(new Data.SkillData { DataId = 10003 }));
+            Check(l.TryAddTacticalSkill(new Data.SkillData { DataId = 30002 }));
+            Check(l.GetEquippedSkillId(PlayerSkillButton.Light) == 0);
+            Check(l.GetEquippedSkillId(PlayerSkillButton.Tactical) == 0);
+        });
+        Test("run removal requires unequipping and shares three successful removals across kinds", () => {
+            var l = Owned();
+            Check(l.TryAddTacticalSkill(new Data.SkillData { DataId = 30001 }));
+            MethodInfo remove = typeof(PlayerLoadout).GetMethod("TryRemoveSkillForRun")
+                ?? throw new Exception("TryRemoveSkillForRun is missing");
+            PropertyInfo remaining = typeof(PlayerLoadout).GetProperty("RemainingSkillRemovals")
+                ?? throw new Exception("RemainingSkillRemovals is missing");
+            bool Remove(int id) => (bool)remove.Invoke(l, new object[] { id });
+            int Remaining() => (int)remaining.GetValue(l);
+            Check(Remaining() == 3);
+            Check(!Remove(10001) && !Remove(10009) && Remaining() == 3);
+            Check(Unequip(l, PlayerSkillButton.Light) && Remove(10001));
+            Check(!Remove(10001) && Remaining() == 2);
+            Check(!l.TryAddOrUpgradeAttackSkill(new Data.SkillData { DataId = 10001 }));
+            Check(l.TryAddAttackSkill(new Data.SkillData { DataId = 10003 }));
+            Check(l.GetEquippedSkillId(PlayerSkillButton.Light) == 0);
+            Check(Unequip(l, PlayerSkillButton.Tactical) && Remove(30001) && Remaining() == 1);
+            Check(!l.TryAddTacticalSkill(new Data.SkillData { DataId = 30001 }));
+            Check(Remove(10002) && Remaining() == 0);
+            Check(!Remove(10003) && l.GetAttackSkillStack(10003) == 1);
+            var nextRun = new PlayerLoadout();
+            Check((int)remaining.GetValue(nextRun) == 3);
+            Check(nextRun.TryAddAttackSkill(new Data.SkillData { DataId = 10001 }));
+        });
         Console.WriteLine($"{tests - failures}/{tests} passed");
         return failures == 0 ? 0 : 1;
     }

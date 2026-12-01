@@ -316,15 +316,20 @@ public sealed class LevelUpSelectionPanel : MonoBehaviour
         var data = cards[index].Data;
         if (data == null) return;
         detailsTitle.text = data.Name;
+        detailsText.text = DescribeDetails(data);
+        detailsRoot.SetActive(true);
+        detailsRoot.transform.SetAsLastSibling();
+        detailsClose.Select();
+    }
+
+    internal static string DescribeDetails(LevelUpCardData data)
+    {
         var parts = new List<string>();
         if (!string.IsNullOrEmpty(data.Description)) parts.Add(data.Description);
         if (!string.IsNullOrEmpty(data.ActiveDescription)) parts.Add("액티브 " + data.ActiveButtonLabel + "\n" + data.ActiveDescription);
         if (!string.IsNullOrEmpty(data.PassiveDescription)) parts.Add("패시브\n" + data.PassiveDescription);
         if (!string.IsNullOrEmpty(data.FlavorText)) parts.Add(data.FlavorText);
-        detailsText.text = string.Join("\n\n", parts);
-        detailsRoot.SetActive(true);
-        detailsRoot.transform.SetAsLastSibling();
-        detailsClose.Select();
+        return string.Join("\n\n", parts);
     }
 
     private void HideDetails() { detailsRoot.SetActive(false); Focus(); }
@@ -354,7 +359,7 @@ public sealed class LevelUpSelectionPanel : MonoBehaviour
         Glow(rect.gameObject, new Color(color.r, color.g, color.b, .4f), 2);
     }
 
-    private sealed class Card
+    internal sealed class Card
     {
         internal readonly RectTransform Root;
         internal readonly Button Info;
@@ -384,10 +389,13 @@ public sealed class LevelUpSelectionPanel : MonoBehaviour
             Border(rect, Color.white, 3);
             foreach (Transform child in rect)
                 if (child.TryGetComponent<Image>(out var edge)) edges.Add(edge);
-            select = rect.gameObject.AddComponent<Button>();
-            select.targetGraphic = rect.GetComponent<Image>();
-            select.transition = Selectable.Transition.None;
-            select.onClick.AddListener(choose);
+            if (choose != null)
+            {
+                select = rect.gameObject.AddComponent<Button>();
+                select.targetGraphic = rect.GetComponent<Image>();
+                select.transition = Selectable.Transition.None;
+                select.onClick.AddListener(choose);
+            }
             var iconRoot = Rect(rect, "IconFrame", 405, 12, 190, 70);
             // 그림에 등급 테두리가 포함되어 있으므로 중복 테두리와 안쪽 여백을 만들지 않습니다.
             icon = Image(Stretch(iconRoot, "Icon"), Color.white);
@@ -444,14 +452,13 @@ public sealed class LevelUpSelectionPanel : MonoBehaviour
             activeTag.transform.parent.gameObject.SetActive(!string.IsNullOrEmpty(data.ActiveDescription));
             passiveTag.transform.parent.gameObject.SetActive(!string.IsNullOrEmpty(data.PassiveDescription));
             flavor.text = data.FlavorText;
-            select.interactable = selectable;
-            Info.interactable = selectable;
+            SetSelectable(selectable);
         }
 
         internal void SetSelectable(bool selectable)
         {
-            select.interactable = selectable && Data != null;
-            Info.interactable = selectable && Data != null;
+            if (select != null) select.interactable = selectable && Data != null;
+            Info.interactable = (select == null || selectable) && Data != null;
         }
 
         internal void ResetMotion()
@@ -480,7 +487,7 @@ public sealed class LevelUpSelectionPanel : MonoBehaviour
 
         internal void Focus()
         {
-            if (select.interactable) select.Select();
+            if (select != null && select.interactable) select.Select();
             else Info.Select();
         }
     }

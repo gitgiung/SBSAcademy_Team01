@@ -61,6 +61,7 @@ public sealed class UI_CombatPopup : UI_Popup, IPointerClickHandler
         if (eventData == null || eventData.button != PointerEventData.InputButton.Left) return;
         if (Managers.UI == null || !Managers.UI.IsTopPopup(this)) return;
         if (InsideWindow(eventData)) return;
+        if (TryClosePauseOverlay()) return;
         ClosePopupUI();
     }
 
@@ -77,12 +78,10 @@ public sealed class UI_CombatPopup : UI_Popup, IPointerClickHandler
     {
         if (Keyboard.current == null || !Keyboard.current.escapeKey.wasPressedThisFrame) return;
         if (Managers.UI == null || !Managers.UI.IsTopPopup(this)) return;
-        PlayerStatusPanel status = GetComponentInChildren<PlayerStatusPanel>(true);
-        if (status != null && status.OptionsVisible)
-        {
-            status.HideOptions();
-            return;
-        }
+        if (TryClosePauseOverlay()) return;
         ClosePopupUI();
     }
+
+    private bool TryClosePauseOverlay()
+        => TryGetComponent<PlayerStatusPanel>(out var status) && status.TryCloseOverlay();
 }

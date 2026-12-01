@@ -121,8 +121,8 @@ public sealed class CombatSkillCardPicker : EditorWindow
 
     private static string Category(int id)
     {
-        if (id >= 10000 && id < 20000) return "약공격";
-        if (id >= 20000 && id < 30000) return "강공격";
+        if (id >= 10000 && id < 20000) return "일반 마법";
+        if (id >= 20000 && id < 30000) return "집중 마법";
         if (id >= 30000 && id < 40000) return "전략";
         return "기타";
     }

@@ -20,7 +20,7 @@ public sealed partial class Player : MonoBehaviour, IContactDamageResultReceiver
     private ResourceGaugePreview resourceGaugePreview;
     [SerializeField] private Slider expSlider;
     [SerializeField] private InputActionAsset inputActions;
-    [Header("약공격 연결")]
+    [Header("일반 마법 연결")]
     [SerializeField] private Button lightAttackButton;
     [SerializeField] private Button shieldButton;
     [SerializeField] private GameObject lightAttackProjectile;

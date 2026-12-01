@@ -110,7 +110,7 @@ public class GrowthPopupTests
         NamedButton(level,"Choice0").onClick.Invoke();
         yield return null; yield return null;
         Assert.That(Pending(data),Is.Zero); Assert.That(data.Loadout.GetAttackSkill(0),Is.Not.Null);
-        Assert.That(data.Loadout.GetEquippedSkillId(PlayerSkillButton.Light),Is.Zero);
+        Assert.That(data.Loadout.GetEquippedSkillId(PlayerSkillButton.Light),Is.EqualTo(data.Loadout.GetAttackSkill(0).DataId));
         Assert.That(level.gameObject.activeSelf,Is.False); Assert.That(Time.timeScale,Is.EqualTo(1));
     }
     [UnityTest] public IEnumerator MultipleChoicesKeepPauseAndRejectSameFrameDuplicate()

@@ -139,7 +139,7 @@ public sealed class CombatPopupController : MonoBehaviour
         return popup;
     }
 
-    /// <summary>보유하지 않은 약공격을 추첨하고 선택 시 보유 목록에 등록합니다.</summary>
+    /// <summary>스킬과 스탯을 추첨하고 선택한 보상을 적용합니다.</summary>
     public UI_CombatPopup ShowLevelUp()
     {
         if (!CanShow() || levelUpPopup == null) return null;
@@ -161,13 +161,10 @@ public sealed class CombatPopupController : MonoBehaviour
         PlayerData playerData = statusPlayer.data;
         PlayerLoadout loadout = playerData.Loadout;
         CombatSkillTableFile table = CombatSkillTable.CreateSnapshot();
-        HashSet<int> tacticalExcluded = CollectTacticalExcluded(loadout, table);
         const int count = LevelUpMixedDraft.DefaultCount;
         var stats = playerData.StatCards.Draw(PlayerStatTable.LoadCards(), count, levelUpRandom.NextDouble);
         var attacks = LevelUpSkillReward.DrawChoices(table, loadout, count, levelUpRandom.NextDouble);
-        var tacticals = loadout.HasFreeTacticalSlot
-            ? LevelUpSkillDraft.Draw(table, count, 30000, 40000, levelUpRandom.NextDouble, tacticalExcluded)
-            : new List<CombatSkillRecord>();
+        var tacticals = DrawTacticalChoices(table, loadout, count, levelUpRandom.NextDouble);
         var skills = DrawLevelUpMix(attacks, tacticals, count);
         levelUpOffers.Clear();
         if (skills.Count == 0 && stats.Count == 0)
@@ -231,9 +228,7 @@ public sealed class CombatPopupController : MonoBehaviour
 
         var stats = playerData.StatCards.Draw(PlayerStatTable.LoadCards(), 32, levelUpRandom.NextDouble);
         var attacks = LevelUpSkillReward.DrawChoices(table, loadout, 32, levelUpRandom.NextDouble);
-        var tacticals = loadout.HasFreeTacticalSlot
-            ? LevelUpSkillDraft.Draw(table, 32, 30000, 40000, levelUpRandom.NextDouble, CollectTacticalExcluded(loadout, table))
-            : new List<CombatSkillRecord>();
+        var tacticals = DrawTacticalChoices(table, loadout, 32, levelUpRandom.NextDouble);
         bool statFirst = levelUpRandom.NextDouble() < LevelUpMixedDraft.DefaultStatShare;
         if (statFirst && TryTakeStatOffer(playerData, stats, shownStats, out LevelUpOffer replacement))
         {
@@ -253,25 +248,24 @@ public sealed class CombatPopupController : MonoBehaviour
         return false;
     }
 
-    private static HashSet<int> CollectTacticalExcluded(PlayerLoadout loadout, CombatSkillTableFile table)
+    private static List<CombatSkillRecord> DrawTacticalChoices(CombatSkillTableFile table, PlayerLoadout loadout,
+        int count, System.Func<double> nextDouble)
     {
-        var tacticalExcluded = new HashSet<int>();
+        if (!loadout.HasFreeTacticalSlot) return new List<CombatSkillRecord>();
+        var excluded = new HashSet<int>();
         for (int i = 0; i < PlayerLoadout.TacticalCapacity; i++)
         {
-            if (loadout.GetTacticalSkill(i) is Data.SkillData owned)
-                tacticalExcluded.Add(owned.DataId);
+            if (loadout.GetTacticalSkill(i) is Data.SkillData owned) excluded.Add(owned.DataId);
         }
-        if (table?.skills != null)
-        {
+        if (table.skills != null)
             foreach (CombatSkillRecord skill in table.skills)
             {
                 if (skill == null || skill.Id < 30000 || skill.Id >= 40000) continue;
-                // 버프·오라 등은 시전 연결 전이므로 추첨에서 제외합니다.
-                if (!TacticalSkillEffect.IsSupported(skill.EffectType))
-                    tacticalExcluded.Add(skill.Id);
+                // 시전 미연결 스킬과 이번 판에서 제거한 스킬은 후보에 넣지 않습니다.
+                if (loadout.HasRemovedSkill(skill.Id) || !TacticalSkillEffect.IsSupported(skill.EffectType))
+                    excluded.Add(skill.Id);
             }
-        }
-        return tacticalExcluded;
+        return LevelUpSkillDraft.Draw(table, count, 30000, 40000, nextDouble, excluded);
     }
 
     private LevelUpOffer CreateStatOffer(PlayerData playerData, PlayerStatCard stat)
@@ -420,9 +414,27 @@ public sealed class CombatPopupController : MonoBehaviour
         {
             SkillId = skill.Id, Name = skill.Name, Rarity = rarity != null ? rarity.Id : id, Accent = accent,
             Icon = SkillCardIcons.Get(skill.Id, skill.Icon),
-            ActiveDescription = description, ActiveButtonLabel = skill.Id >= 30000 ? "Skill" : skill.Id >= 20000 ? "C" : "N",
+            ActiveDescription = description, ActiveButtonLabel = SkillKeyword(skill.Id),
             PassiveDescription = LevelUpSkillDraft.FormatPassiveDescription(skill),
             FlavorText = skill.Explanation
+        };
+    }
+
+    internal static string SkillKeyword(int id) => id >= 30000 ? "Skill" : id >= 20000 ? "집중" : "일반";
+
+    internal static LevelUpCardData CreateOwnedSkillCard(Data.SkillData skill)
+    {
+        if (CombatSkillTable.TryGet(skill.DataId, out CombatSkillRecord record))
+        {
+            var rarities = new List<SkillRarityRecord>();
+            if (CombatSkillTable.TryGetRarity(SkillRarityRecord.NormalizeId(record.Rarity), out SkillRarityRecord rarity))
+                rarities.Add(rarity);
+            return CreateSkillCard(record, rarities);
+        }
+        return new LevelUpCardData
+        {
+            SkillId = skill.DataId, Name = skill.Name, Icon = SkillCardIcons.Get(skill.DataId, skill.IconLabel),
+            ActiveDescription = skill.Description, ActiveButtonLabel = SkillKeyword(skill.DataId)
         };
     }
 

@@ -29,6 +29,7 @@ public sealed class PlayerLoadout
     public const int AttackCapacity = 8;
     public const int TacticalCapacity = 5;
     public const int ItemCapacity = 60;
+    public const int SkillRemovalLimit = 3;
     /// <summary>같은 스킬을 다시 고를 수 있는 최대 횟수입니다. 1=기본, 2=1.2배, 3~7=1.5배. 4부터의 특수 강화는 고를 때마다 따로 저장합니다.</summary>
     public const int MaxAttackSkillStack = 7;
     public const int SpecialUpgradesPerSkill = MaxAttackSkillStack - 3;
@@ -42,9 +43,13 @@ public sealed class PlayerLoadout
     [SerializeField] private int lightSkillId;
     [SerializeField] private int heavySkillId;
     [SerializeField] private int tacticalSkillId;
+    private readonly HashSet<int> removedSkillIds = new HashSet<int>();
+    private int acquiredSkillKinds;
     public event Action Changed;
 
     public int UnlockedAttackSlots => Mathf.Clamp(unlockedAttackSlots, 6, AttackCapacity);
+    public int RemainingSkillRemovals => SkillRemovalLimit - removedSkillIds.Count;
+    public bool HasRemovedSkill(int id) => removedSkillIds.Contains(id);
     public IReadOnlyList<PlayerOwnedItem> Relics => relics.AsReadOnly();
     public IReadOnlyList<PlayerOwnedItem> Augments => augments.AsReadOnly();
     public bool HasFreeAttackSlot
@@ -145,7 +150,7 @@ public sealed class PlayerLoadout
         return Array.Empty<SkillUpgradeKind>();
     }
 
-    private bool Owns(int id)
+    internal bool Owns(int id)
     {
         for (int i = 0; i < UnlockedAttackSlots; i++) if (GetAttackSkill(i)?.DataId == id) return true;
         for (int i = 0; i < TacticalCapacity; i++) if (GetTacticalSkill(i)?.DataId == id) return true;
@@ -155,11 +160,16 @@ public sealed class PlayerLoadout
     /// <summary>새 스킬만 빈 슬롯에 넣습니다. 이미 보유 중이면 false입니다.</summary>
     public bool TryAddAttackSkill(Data.SkillData skill)
     {
-        if (!Valid(skill) || skill.DataId < 10000 || skill.DataId >= 30000 || Owns(skill.DataId)) return false;
+        if (!Valid(skill) || skill.DataId < 10000 || skill.DataId >= 30000
+            || HasRemovedSkill(skill.DataId) || Owns(skill.DataId)) return false;
         EnsureSlots();
         for (int i = 0; i < UnlockedAttackSlots; i++)
             if (GetAttackSkill(i) == null)
             {
+                if (skill.DataId < 20000)
+                    AutoEquipFirstSkill(PlayerSkillButton.Light, skill.DataId, attackSkills, ref lightSkillId);
+                else
+                    AutoEquipFirstSkill(PlayerSkillButton.Heavy, skill.DataId, attackSkills, ref heavySkillId);
                 attackSkills[i] = skill;
                 attackSkillStacks[i] = 1;
                 Changed?.Invoke();
@@ -188,10 +198,28 @@ public sealed class PlayerLoadout
     }
     public bool TryAddTacticalSkill(Data.SkillData skill)
     {
-        if (!Valid(skill) || skill.DataId < 30000 || skill.DataId >= 40000 || Owns(skill.DataId)) return false;
+        if (!Valid(skill) || skill.DataId < 30000 || skill.DataId >= 40000
+            || HasRemovedSkill(skill.DataId) || Owns(skill.DataId)) return false;
         for (int i = 0; i < TacticalCapacity; i++)
-            if (GetTacticalSkill(i) == null) { tacticalSkills[i] = skill; Changed?.Invoke(); return true; }
+            if (GetTacticalSkill(i) == null)
+            {
+                AutoEquipFirstSkill(PlayerSkillButton.Tactical, skill.DataId, tacticalSkills, ref tacticalSkillId);
+                tacticalSkills[i] = skill;
+                Changed?.Invoke();
+                return true;
+            }
         return false;
+    }
+
+    private void AutoEquipFirstSkill(PlayerSkillButton button, int id, Data.SkillData[] slots, ref int equippedId)
+    {
+        int kind = 1 << (int)button;
+        if ((acquiredSkillKinds & kind) != 0) return;
+        acquiredSkillKinds |= kind;
+        int firstId = id / 10000 * 10000;
+        // 씬에 직렬화된 보유 스킬도 해당 종류의 첫 획득으로 간주합니다.
+        if (!Array.Exists(slots, owned => Valid(owned) && owned.DataId >= firstId && owned.DataId < firstId + 10000))
+            equippedId = id;
     }
     public bool UnlockAttackSlot()
     {
@@ -232,7 +260,18 @@ public sealed class PlayerLoadout
         Changed?.Invoke();
         return true;
     }
-    public bool RemoveSkill(int id)
+    public bool IsSkillEquipped(int id)
+        => id > 0 && (lightSkillId == id || heavySkillId == id || tacticalSkillId == id);
+
+    public bool TryRemoveSkillForRun(int id)
+    {
+        if (RemainingSkillRemovals == 0 || IsSkillEquipped(id) || HasRemovedSkill(id)) return false;
+        return RemoveSkill(id, true);
+    }
+
+    public bool RemoveSkill(int id) => RemoveSkill(id, false);
+
+    private bool RemoveSkill(int id, bool recordForRun)
     {
         EnsureSlots();
         bool removed = false;
@@ -250,6 +289,8 @@ public sealed class PlayerLoadout
         if (lightSkillId == id) lightSkillId = 0;
         if (heavySkillId == id) heavySkillId = 0;
         if (tacticalSkillId == id) tacticalSkillId = 0;
+        if (id >= 10000 && id < 40000) acquiredSkillKinds |= 1 << (id / 10000 - 1);
+        if (recordForRun) removedSkillIds.Add(id);
         Changed?.Invoke();
         return true;
     }

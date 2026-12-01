@@ -77,14 +77,14 @@ internal static class Program
                 Equal(record.Projectiles + 2, upgraded.Projectiles);
             });
         }
-        Test("acquired skill is owned once and not automatically equipped", () =>
+        Test("first acquired skill is owned and equipped with a single notification", () =>
         {
             var loadout = new PlayerLoadout(); int changes = 0; loadout.Changed += () => changes++;
             Equal(true, Acquire(loadout, Skill(10002)));
             Equal(10002, loadout.GetAttackSkill(0).DataId);
             Equal(Skill(10002).Name, loadout.GetAttackSkill(0).Name);
             Equal(Skill(10002).Icon, loadout.GetAttackSkill(0).IconLabel);
-            Equal(0, loadout.GetEquippedSkillId(PlayerSkillButton.Light));
+            Equal(10002, loadout.GetEquippedSkillId(PlayerSkillButton.Light));
             Equal(1, loadout.GetAttackSkillStack(10002)); Equal(1, changes);
         });
         Test("duplicate acquisition upgrades stack until max without a new slot", () =>
@@ -184,7 +184,7 @@ internal static class Program
             Equal(true, loadout.RemoveSkill(10001));
             Equal(0, loadout.GetAttackSkillUpgrades(10001).Length);
         });
-        Test("level-up offers supported heavy attacks without automatically equipping them", () =>
+        Test("level-up offers supported focus magic and equips only the first one", () =>
         {
             var loadout = new PlayerLoadout();
             var choices = LevelUpSkillReward.DrawChoices(shipped, loadout, 46, () => 0);
@@ -193,8 +193,6 @@ internal static class Program
             Equal(19, choices.Count(skill => skill.Id >= 20000));
             Equal(true, Acquire(loadout, shipped.skills.Single(skill => skill.Id == 20001)));
             Equal(1, loadout.GetAttackSkillStack(20001));
-            Equal(0, loadout.GetEquippedSkillId(PlayerSkillButton.Heavy));
-            Equal(true, loadout.TryEquip(PlayerSkillButton.Heavy, 20001));
             Equal(20001, loadout.GetEquippedSkillId(PlayerSkillButton.Heavy));
             Equal(false, Acquire(loadout, shipped.skills.Single(skill => skill.Id == 20002)));
             Equal(20001, loadout.GetEquippedSkillId(PlayerSkillButton.Heavy));
@@ -274,6 +272,16 @@ internal static class Program
             Equal(true, Acquire(loadout, Skill(30002)));
             Equal(30002, loadout.GetTacticalSkill(1).DataId);
             Equal(30001, loadout.GetEquippedSkillId(PlayerSkillButton.Tactical));
+        });
+        Test("removed attack does not return to the draft until the next run", () =>
+        {
+            var loadout = new PlayerLoadout();
+            Equal(true, Acquire(loadout, Skill(10002)));
+            Equal(true, loadout.TryUnequip(PlayerSkillButton.Light));
+            Equal(true, loadout.TryRemoveSkillForRun(10002));
+            Equal(false, LevelUpSkillReward.DrawChoices(shipped, loadout, 100, () => 0).Any(skill => skill.Id == 10002));
+            Equal(false, Acquire(loadout, Skill(10002)));
+            Equal(true, LevelUpSkillReward.DrawChoices(shipped, new PlayerLoadout(), 100, () => 0).Any(skill => skill.Id == 10002));
         });
         Test("owned exclusions leave only unowned candidates and can exhaust", () =>
         {

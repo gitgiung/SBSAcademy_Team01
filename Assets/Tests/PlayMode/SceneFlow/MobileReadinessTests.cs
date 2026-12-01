@@ -459,8 +459,8 @@ public sealed class MobileReadinessTests
             var status = canvas.AddComponent(RuntimeType("PlayerStatusPanel"));
             Call(status, "Initialize", content, back, data, null);
 
-            var first = content.Find("StatusContent/" + slotName + "0");
-            var second = content.Find("StatusContent/" + slotName + "1");
+            var first = content.Find("StatusContent/Skills/" + slotName + "0");
+            var second = content.Find("StatusContent/Skills/" + slotName + "1");
             Assert.That(first.Find("Icon").GetComponent<Image>().sprite, Is.Not.Null);
             Assert.That(second.Find("Icon").GetComponent<Image>().sprite, Is.Not.Null);
             var firstBadge = first.Find("EquippedBadge");
@@ -476,11 +476,14 @@ public sealed class MobileReadinessTests
             Assert.That(secondBadge.gameObject.activeSelf, Is.False);
 
             second.GetComponent<Button>().onClick.Invoke();
+            Assert.That(Call(loadout, "GetEquippedSkillId", skillButton), Is.EqualTo(firstId));
+            var equip = content.Find("SkillDetails/Body/Equip").GetComponent<Button>();
+            equip.onClick.Invoke();
             Assert.That(Call(loadout, "GetEquippedSkillId", skillButton), Is.EqualTo(firstId + 1));
             Assert.That(firstBadge.gameObject.activeSelf, Is.False);
             Assert.That(secondBadge.gameObject.activeSelf, Is.True);
 
-            second.GetComponent<Button>().onClick.Invoke();
+            equip.onClick.Invoke();
             Assert.That(Call(loadout, "GetEquippedSkillId", skillButton), Is.EqualTo(0));
             Assert.That(secondBadge.gameObject.activeSelf, Is.False);
             Assert.That(second.Find("Icon").GetComponent<Image>().sprite, Is.Not.Null);

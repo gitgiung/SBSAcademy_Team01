@@ -4,7 +4,7 @@ using UnityEngine;
 [Serializable]
 public sealed class PlayerHeavyChargeSettings
 {
-    [Tooltip("강공격 차징 사용 여부. MP, 최대 차징 시간, 슈퍼아머는 스킬 표를 사용합니다.")]
+    [Tooltip("집중 마법 차징 사용 여부. MP, 최대 차징 시간, 슈퍼아머는 스킬 표를 사용합니다.")]
     public bool Configured;
     [Min(0f)] public float MPCost;
     public float[] StageTimes = new float[0];

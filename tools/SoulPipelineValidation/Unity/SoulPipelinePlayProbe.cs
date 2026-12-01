@@ -473,6 +473,8 @@ public sealed class SoulPipelinePlayProbe : MonoBehaviour
         Expect(Mathf.Abs(bottom.y - bossGo.transform.position.y) < 0.05f, "스프라이트 하단(루트 기준)=" + (bottom.y - bossGo.transform.position.y).ToString("0.00"));
         Expect(Vector2.Distance(skin.Facing, Vector2.left) < 0.01f, "플레이어(왼쪽)를 바라봄 Facing" + skin.Facing.ToString("0") + " sprite=" + body.sprite.name);
         Expect(skin.Bones != null && skin.Bones.Active && !body.enabled && skin.Bones.DirectionName == "West", "보이는 몸은 서쪽 대기 1장 뼈대");
+        Expect(skin.Bones.Rig != null && skin.Bones.Rig.UsesSilhouette && skin.Bones.Rig.HeadFromTopShare < 0.35f,
+            "보스 머리 관절은 몸 윗부분 " + (skin.Bones.Rig != null ? skin.Bones.Rig.HeadFromTopShare.ToString("0.00") : "?"));
         Expect(anim.GetCurrentAnimatorStateInfo(0).IsName("BossIdle"), "AI 정지 → BossIdle");
 
         // 배치 모드는 프레임이 매우 빨라 게임 시간이 거의 흐르지 않는다. 1/60초 고정 스텝으로 진행.
@@ -596,6 +598,8 @@ public sealed class SoulPipelinePlayProbe : MonoBehaviour
         Expect(Mathf.Abs(bottom.y - mobGo.transform.position.y) < 0.1f, "스프라이트 하단(루트 기준)=" + (bottom.y - mobGo.transform.position.y).ToString("0.00"));
         Expect(Vector2.Distance(skin.Facing, Vector2.down) < 0.01f, "플레이어(화면 아래)를 바라봄 Facing" + skin.Facing.ToString("0") + " sprite=" + body.sprite.name);
         Expect(skin.Bones != null && skin.Bones.Active && !body.enabled && skin.Bones.DirectionName == "South", "보이는 몸은 남쪽 대기 1장 뼈대");
+        Expect(skin.Bones.Rig != null && skin.Bones.Rig.UsesSilhouette && skin.Bones.Rig.HeadFromTopShare < 0.35f,
+            "잡몹 머리 관절은 몸 윗부분 " + (skin.Bones.Rig != null ? skin.Bones.Rig.HeadFromTopShare.ToString("0.00") : "?"));
 
         Time.captureFramerate = 60;
         bool sawMove = false;
@@ -795,6 +799,18 @@ public sealed class SoulPipelinePlayProbe : MonoBehaviour
             lines.AppendLine("    " + (ok ? "ok  " : "NG  ") + what);
         }
 
+        void ExpectWand(SoulPlayerBoneRigSkin skin, int octant, string name, bool socket)
+        {
+            var rig = skin.RigAt(octant);
+            int erased = rig != null ? rig.ErasedWandPixels : -1;
+            if (socket)
+                Expect(rig != null && rig.HandSocket != null && rig.WandRoot != null && erased > 0,
+                    name + " 손 소켓 지팡이, 지운 픽셀 " + erased);
+            else
+                Expect(rig != null && rig.HandSocket == null && erased == 0,
+                    name + " 지팡이는 그림 그대로, 지운 픽셀 " + erased);
+        }
+
         var camGo = new GameObject("probe-cam");
         camGo.tag = "MainCamera";
         var cam = camGo.AddComponent<Camera>();
@@ -850,6 +866,14 @@ public sealed class SoulPipelinePlayProbe : MonoBehaviour
         yield return null;
         Expect(rigSkin.Active && !skin.BodyRenderer.enabled && rigSkin.Rig.DirectionName == "East", "오른쪽: 동쪽 대기 1장 뼈대");
         Expect(rigSkin.Rig.Bones != null && rigSkin.Rig.Bones.Length == SoulPlayerBoneRig.BoneCount, "동쪽 뼈 11개");
+        ExpectWand(rigSkin, 0, "East", true);
+        ExpectWand(rigSkin, 1, "NorthEast", true);
+        ExpectWand(rigSkin, 5, "SouthWest", true);
+        ExpectWand(rigSkin, 6, "South", true);
+        ExpectWand(rigSkin, 2, "North", false);
+        ExpectWand(rigSkin, 3, "NorthWest", false);
+        ExpectWand(rigSkin, 4, "West", false);
+        ExpectWand(rigSkin, 7, "SouthEast", false);
         playerGo.transform.rotation = Quaternion.LookRotation(Vector3.forward);
         yield return null;
         yield return null;

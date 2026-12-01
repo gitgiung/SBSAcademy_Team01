@@ -78,6 +78,8 @@ public sealed class SoulPlayerBoneRig : MonoBehaviour
     float attackDuration = AttackCycleSeconds;
     float originColumn = CenterColumn;
     float originRow = FootRow;
+    Vector2 gripPixel = WandGripPixel;
+    Vector2 tipPixel = WandTipPixel;
     Bone wandArm = Bone.ArmL;
     float legStridePx;
     float poseScale = 1f;
@@ -101,6 +103,17 @@ public sealed class SoulPlayerBoneRig : MonoBehaviour
     public float BottomBelowRoot => Mathf.Max(0f, (firstRow + rows - originRow) * pixelSize);
     /// <summary>이 리그가 만든 방향. 정면 튜닝은 South.</summary>
     public string DirectionName => layout == null ? "South" : layout.Name;
+    /// <summary>보스·잡몹처럼 그 그림의 머리·허리로 관절을 잡았는지.</summary>
+    public bool UsesSilhouette => layout != null && layout.Silhouette;
+    /// <summary>머리 관절이 몸 맨 위에서 얼마나 아래인지. 0이면 정수리, 1이면 발.</summary>
+    public float HeadFromTopShare
+    {
+        get
+        {
+            if (layout == null || layout.BodyHeight <= 1f) return 1f;
+            return (layout.Joints[(int)Bone.Head].y - layout.BodyTop) / layout.BodyHeight;
+        }
+    }
     /// <summary>같은 동작이라도 개체마다 박자가 어긋나게 한다.</summary>
     public float MotionTimeOffset { get => motionTimeOffset; set => motionTimeOffset = value; }
     /// <summary>참이면 마지막 자세를 유지한다. 사망 정지에 쓴다.</summary>
@@ -179,12 +192,38 @@ public sealed class SoulPlayerBoneRig : MonoBehaviour
             restPositions[i] = local;
         }
 
-        // 정면만: ArmL(화면 왼쪽) 손 소켓. 다른 방향은 그려진 지팡이를 팔 띠가 움직인다.
+        // 정면은 고정 칸. East·NorthEast·SouthWest는 Idle PNG에서 잰 별 칸만 지운다.
+        // 압축된 GPU 색은 별 기준(r>235) 아래로 내려가 런타임 검색이 별을 놓친다.
+        Texture2D pendingErase = null;
+        int pendingCount = 0;
+        if (layout != null && layout.HasWandSocket)
+        {
+            pendingErase = CopyTexture(source);
+            pendingCount = EraseWandPixels(pendingErase, firstColumn, firstRow, columns, rows,
+                layout.EraseMinX, layout.EraseMinY, layout.EraseMaxX, layout.EraseMaxY);
+            pendingCount += EraseListedPixels(pendingErase, layout.ExtraErase, firstColumn, firstRow, columns, rows);
+            if (pendingCount > 0)
+            {
+                gripPixel = layout.WandGrip;
+                tipPixel = layout.WandTip;
+                attachWandProp = true;
+                wandArm = tipPixel.x >= originColumn ? Bone.ArmR : Bone.ArmL;
+            }
+            else if (pendingErase != null)
+            {
+                Destroy(pendingErase);
+                pendingErase = null;
+            }
+        }
+
+        // 정면은 ArmL 고정 좌표. 다른 방향은 별을 지운 뒤에만 그 팔에 소켓을 단다.
         if (attachWandProp)
         {
+            Bone arm = layout == null ? Bone.ArmL : wandArm;
+            Vector2 armJoint = layout == null ? Joints[(int)Bone.ArmL] : layout.Joints[(int)arm];
             handSocket = new GameObject("HandSocket").transform;
-            handSocket.SetParent(bones[(int)Bone.ArmL], false);
-            handSocket.localPosition = Local(WandGripPixel) - Local(Joints[(int)Bone.ArmL]);
+            handSocket.SetParent(bones[(int)arm], false);
+            handSocket.localPosition = Local(gripPixel) - Local(armJoint);
             handSocket.localRotation = Quaternion.identity;
         }
 
@@ -195,8 +234,16 @@ public sealed class SoulPlayerBoneRig : MonoBehaviour
         Texture2D drawTexture = source;
         if (attachWandProp)
         {
-            ownedTexture = CopyTexture(source);
-            erasedWandPixels = EraseWandPixels(ownedTexture, firstColumn, firstRow, columns, rows);
+            if (pendingErase != null)
+            {
+                ownedTexture = pendingErase;
+                erasedWandPixels = pendingCount;
+            }
+            else
+            {
+                ownedTexture = CopyTexture(source);
+                erasedWandPixels = EraseWandPixels(ownedTexture, firstColumn, firstRow, columns, rows);
+            }
             drawTexture = ownedTexture;
         }
 
@@ -256,7 +303,7 @@ public sealed class SoulPlayerBoneRig : MonoBehaviour
 
     void CreateWandProp()
     {
-        Vector3 tipLocal = Local(WandTipPixel) - Local(WandGripPixel);
+        Vector3 tipLocal = Local(tipPixel) - Local(gripPixel);
         float length = tipLocal.magnitude;
         const int shaftWidth = 3;
         const int handlePixels = 2;
@@ -341,6 +388,10 @@ public sealed class SoulPlayerBoneRig : MonoBehaviour
 
     /// <summary>south_01 왼쪽 아래의 갈색 손잡이·노란 별 끝을 지운다. 분홍 옷·머리는 건드리지 않는다.</summary>
     public static int EraseWandPixels(Texture2D texture, int firstColumn, int firstRow, int columns, int rows)
+        => EraseWandPixels(texture, firstColumn, firstRow, columns, rows, 8, 45, 13, 50);
+
+    /// <summary>지정한 칸 안의 지팡이 색만 지운다. 분홍 옷·머리는 남긴다.</summary>
+    public static int EraseWandPixels(Texture2D texture, int firstColumn, int firstRow, int columns, int rows, int minX, int minY, int maxX, int maxY)
     {
         int erased = 0;
         var pixels = texture.GetPixels32();
@@ -351,7 +402,7 @@ public sealed class SoulPlayerBoneRig : MonoBehaviour
         {
             int col = firstColumn + cx;
             int row = firstRow + cy;
-            if (!IsWandRegion(col, row)) continue;
+            if (col < minX || col > maxX || row < minY || row > maxY) continue;
             // ReadPixels 결과는 아래가 y=0.
             int texY = h - 1 - row;
             int i = texY * w + col;
@@ -369,7 +420,7 @@ public sealed class SoulPlayerBoneRig : MonoBehaviour
             {
                 int col = firstColumn + cx;
                 int row = firstRow + cy;
-                if (!IsWandRegion(col, row)) continue;
+                if (col < minX || col > maxX || row < minY || row > maxY) continue;
                 int texY = h - 1 - row;
                 int i = texY * w + col;
                 if (pixels[i].a < 8 || !LooksLikeWand(pixels[i])) continue;
@@ -392,13 +443,38 @@ public sealed class SoulPlayerBoneRig : MonoBehaviour
         return erased;
     }
 
-    // south_01: 지팡이 끝(별·윤곽·주황 테두리)은 (8~13, 45~50) 6×6 안에 있다. 몸 쪽 분홍 픽셀만 남긴다.
-    static bool IsWandRegion(int x, int y) => x >= 8 && x <= 13 && y >= 45 && y <= 50;
-
     static bool LooksLikeWand(Color32 c)
     {
         bool pink = c.r > 190 && c.g < 140 && c.b > 100;
         return !pink;
+    }
+
+    /// <summary>별 칸 밖에 남은 자루만 지운다. 칸 안의 분홍 옷은 남긴다.</summary>
+    static int EraseListedPixels(Texture2D texture, int[] points, int firstColumn, int firstRow, int columns, int rows)
+    {
+        if (texture == null || points == null || points.Length < 2) return 0;
+        var pixels = texture.GetPixels32();
+        int w = texture.width;
+        int h = texture.height;
+        int erased = 0;
+        for (int i = 0; i + 1 < points.Length; i += 2)
+        {
+            int col = points[i];
+            int row = points[i + 1];
+            if (col < firstColumn || row < firstRow || col >= firstColumn + columns || row >= firstRow + rows) continue;
+            int texY = h - 1 - row;
+            int index = texY * w + col;
+            if (index < 0 || index >= pixels.Length) continue;
+            if (pixels[index].a < 8 || !LooksLikeWand(pixels[index])) continue;
+            pixels[index] = new Color32(0, 0, 0, 0);
+            erased++;
+        }
+        if (erased > 0)
+        {
+            texture.SetPixels32(pixels);
+            texture.Apply(false, false);
+        }
+        return erased;
     }
 
     Vector3 Local(Vector2 pixel) => new Vector3((pixel.x - originColumn) * pixelSize, (originRow - pixel.y) * pixelSize, 0f);
@@ -554,9 +630,10 @@ public sealed class SoulPlayerBoneRig : MonoBehaviour
             {
                 float a = Mathf.Repeat(t, AttackCycleSeconds);
                 float arm = AttackArmAngle(a);
-                // 지팡이는 별도 소품이라 큰 휘두름은 손 소켓이 맡고, 팔 메시는 조금만 돌려 몸통 늘어남을 줄인다.
-                Turn(wandArm, arm * ArmShareOfSwing);
-                TurnWand(arm * (1f - ArmShareOfSwing));
+                // 지팡이 소켓이 있으면 팔 메시는 조금만 돌린다. 보스·잡몹은 소켓이 없어 팔 전체가 올라간다.
+                float armShare = attachWandProp ? ArmShareOfSwing : 1f;
+                Turn(wandArm, arm * armShare);
+                if (attachWandProp) TurnWand(arm * (1f - ArmShareOfSwing));
                 Turn(Bone.Spine, arm * 0.06f);
                 Move(Bone.Hips, arm * 0.02f, 0f);
                 Turn(Bone.Head, arm * 0.03f);

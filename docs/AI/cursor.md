@@ -2,11 +2,47 @@
 
 Cursor만 갱신한다. Codex는 읽고, 수정하지 않는다.
 
+## 2026-12-01 팔은 소매·어깨만
+
+- 목표: 공격 때 치마와 보스의 배가 팔과 같이 도는 것을 줄인다.
+- 담당 파일: `SoulPlayerBoneLayout.cs`, `SoulPlayerBoneRig.cs`. 인계 가능.
+- 진행 상태: 저장. 브랜치 `feature/soul-pipeline-3d`. 이 커밋에 포함.
+- 변경 요약: 플레이어 7방향 팔 영역은 관절 아래 16px까지. 보스·잡몹 팔 관절은 어깨, 휘두름은 소켓이 없을 때 팔이 전부 맡음. 정면 늘어남 x3.79·공격 x5.64 유지.
+- 검증: 복사본 Play 프로브 전체 PASS(2026-12-01, `C:\sv\soul-play-probe.log`). 에디터 육안·기기·Android는 하지 않았다.
+- 다음 요청: 옆 공격에서 치마가 아직 끌리거나 보스 주먹이 안 올라가면 그 방향을 알려 달라.
+
+## 2026-12-01 보스 Idle 좌·우 배
+
+- 목표: 좌·우 Idle에서 아직 앞으로 나온 배를 허리 선까지 넣는다.
+- 담당 파일: `Assets/2.Resources/Art/Beast_Zombie_Boss/Idle/animations/idle/east|west/0~3.png` 8장. meta 미수정. 인계 가능.
+- 진행 상태: PNG 저장. 브랜치 `feature/soul-pipeline-3d`. 이 커밋에 포함.
+- 변경 요약: 팔 아래~허리 앞선을 최대 5px 넣음. east 배 60→55, west 35→40. 팔 끝·무릎·손은 유지. 백업 `.utmp/belly_ew_backup`.
+- 검증: 픽셀 가장자리만 확인. Unity 임포트·Play·기기는 하지 않았다.
+- 다음 요청: 화면에서 더 넣거나 팔이 잘렸으면 그 프레임을 알려 달라.
+
+## 2026-12-01 자루 잔여·실루엣 관절·대각 배
+
+- 목표: 손 소켓 방향에 남은 자루, 보스·잡몹의 마법소녀 비율 관절, 대각 Idle 배를 고친다. 걷기 폭은 변경하지 않는다.
+- 담당 파일: `SoulPlayerBoneLayout.cs`, `SoulPlayerBoneRig.cs`, `SoulActorBoneView.cs`, Play 프로브, 보스 Idle 대각 16 PNG. 인계 가능.
+- 진행 상태: 구현 저장. 브랜치 `feature/soul-pipeline-3d`. 이 커밋에 포함.
+- 변경 요약: East 자루 8px·NorthEast 2px 추가 제거(정면 36·늘어남 x3.79·공격 x5.64 유지). 보스·잡몹 머리는 몸 윗부분(프로브 0.11). 대각 Idle 16장은 팔 아래 배 앞선만 넣고 빨간 상처 행은 유지.
+- 검증: 복사본 Play 프로브 전체 PASS(2026-12-01, `C:\sv\soul-play-probe.log`). 대각 PNG 육안·기기·Android는 하지 않았다.
+- 다음 요청: 화면에서 지팡이가 두 개이거나, 보스 팔이 여전히 배와 같이 돌거나, 대각 배가 더 들어가야 하면 그 방향만 알려 달라.
+
+## 2026-12-01 손 소켓 — East·NorthEast·SouthWest
+
+- 목표: 별이 몸에서 떨어진 방향에 정면과 같은 손 소켓 지팡이를 붙인다. 별이 몸에 붙은 방향은 구멍을 내지 않는다.
+- 담당 파일: `SoulPlayerBoneLayout.cs`, `SoulPlayerBoneRig.cs`, `SoulPlayerBoneRigSkin.cs`, `tools/SoulPipelineValidation/Unity/SoulPipelinePlayProbe.cs`. 인계 가능.
+- 진행 상태: 구현 저장. 브랜치 `feature/soul-pipeline-3d`. 이 커밋에 포함.
+- 변경 요약: 압축 텍스처 색 검색은 동쪽 별을 놓쳤다. Idle PNG에서 잰 칸으로 지우고 소켓을 단다. East 36px, NorthEast 30px, SouthWest 56px. 정면 36px·늘어남 x3.79·공격 x5.64 유지. North·NorthWest·West·SouthEast는 그린 지팡이.
+- 검증: CheckFiles 39/39. 복사본 Play 프로브 전체 PASS(2026-12-01, `C:\sv\soul-play-probe.log`). 에디터 육안·기기·Android는 하지 않았다.
+- 다음 요청: 화면에서 그 방향 지팡이가 두 개이거나 팔이 늘어나면 그 방향만 알려 달라. 가려진 부위 원본이 오면 레이어를 나눈다.
+
 ## 2026-12-01 보스·잡몹 대기 1장 뼈대
 
 - 목표: 보스와 잡몹의 보이는 대기·걷기·보스 휘두르기를 모션 시트 대신 방향별 대기 1장과 뼈로 바꾼다.
 - 담당 파일: `SoulActorBoneView.cs`(신규), `SoulPlayerBoneLayout.cs`, `SoulPlayerBoneRig.cs`, `SoulBossSpriteSkin.cs`, `SoulTrashMobSpriteSkin.cs`, `SoulArenaSpriteSet.cs`, `SoulArenaSpriteSet.asset`, `SoulBossWindupFlash.cs`, `SoulHitFeedback.cs`, Play 프로브, `CheckFiles.ps1`. 인계 가능.
-- 진행 상태: 구현 저장. 브랜치 `feature/soul-pipeline-3d`. 커밋하지 않음. 이 프로젝트를 연 Unity가 있어 검증은 복사본 `C:\sv\soul`만 실행했다.
+- 진행 상태: 구현 저장. 브랜치 `feature/soul-pipeline-3d`. 이 커밋에 포함. 이 프로젝트를 연 Unity가 있어 검증은 복사본 `C:\sv\soul`만 실행했다.
 - 검증: CheckFiles 39/39. 복사본 Play 프로브 전체 PASS(2026-12-01, `C:\sv\soul-play-probe.log`). 에디터 육안·기기·Android는 하지 않았다.
 - 다음 요청: 화면에서 보스 팔이나 좀비 걸음이 늘어나면 그 방향만 알려 달라.
 
@@ -14,7 +50,7 @@ Cursor만 갱신한다. Codex는 읽고, 수정하지 않는다.
 
 - 목표: 플레이어 대기·걷기·공격을 방향마다 스프라이트 시트가 아니라 대기 1장 + 뼈로 보여 준다.
 - 담당 파일: `SoulPlayerBoneLayout.cs`(신규), `SoulPlayerBoneRig.cs`, `SoulPlayerBoneRigSkin.cs`, `SoulArenaSpriteSet.cs`, `SoulArenaSpriteSet.asset`, `SoulSpriteBillboard.cs`, `SoulArenaBootstrap.cs`, `tools/SoulPipelineValidation/Unity/SoulPipelinePlayProbe.cs`, `CheckFiles.ps1`. 인계 가능.
-- 진행 상태: 구현 저장. 브랜치 `feature/soul-pipeline-3d`. 커밋하지 않음.
+- 진행 상태: 구현 저장. 브랜치 `feature/soul-pipeline-3d`. 이 커밋에 포함.
 - 변경 요약: South는 기존 관절·손 소켓. 나머지 7방향은 Idle `*_01`에 비율 관절을 심고, 지팡이 쪽 바깥 픽셀을 팔 뼈에 묶는다. 대시·패링은 원본 프레임.
 - 검증: CheckFiles 38/38. 복사본 Play 프로브 전체 PASS(2026-11-30, `C:\sv\soul`, 로그 `C:\sv\soul-play-probe.log`). 에디터 육안·기기·Android는 하지 않았다.
 - 다음 요청: 화면에서 옆·뒤 걷기와 공격이 늘어나 보이면 그 방향만 관절을 고쳐 달라. 부위가 분리된 원본이 오면 손 소켓 지팡이를 그 방향에도 붙일 수 있다.

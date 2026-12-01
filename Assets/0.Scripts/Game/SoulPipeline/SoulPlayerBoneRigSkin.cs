@@ -3,7 +3,7 @@ using UnityEngine;
 /// <summary>
 /// SoulArena 플레이어의 대기·걷기·가벼운 공격을 방향별 대기 스프라이트 한 장의 2D 뼈대로 보여 준다.
 /// 이동·패링·피격·대시 판정은 SoulPipelineAvatar가 그대로 소유하고 이 컴포넌트는 표시만 바꾼다.
-/// 정면은 손 소켓 지팡이, 다른 방향은 그 방향 Idle 1장에 같은 뼈 비율을 얹는다.
+/// 정면·동쪽·북동·남서는 손 소켓 지팡이. 별이 몸에 붙은 방향은 그린 지팡이를 팔이 움직인다.
 /// 대시·패링은 실루엣이 달라 원본 프레임 애니메이션을 쓴다. 그 잔상도 원본 스프라이트를 복사한다.
 /// F5: 뼈대/원본 표시 전환(비교용).
 /// </summary>
@@ -28,6 +28,7 @@ public sealed class SoulPlayerBoneRigSkin : MonoBehaviour
     private bool motionSet;
 
     public SoulPlayerBoneRig Rig => shown >= 0 ? rigs[shown] : southRig;
+    public SoulPlayerBoneRig RigAt(int octant) => octant >= 0 && octant < rigs.Length ? rigs[octant] : null;
     /// <summary>지금 뼈대가 화면에 보이는지(방향 원본이 있고, 대시·패링이 아님).</summary>
     public bool Active => active;
     public bool UserEnabled { get => userEnabled; set => userEnabled = value; }

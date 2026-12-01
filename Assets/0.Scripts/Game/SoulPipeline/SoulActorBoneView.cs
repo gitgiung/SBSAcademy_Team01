@@ -12,6 +12,7 @@ public sealed class SoulActorBoneView : MonoBehaviour
     private int shown = -1;
 
     public bool Active => shown >= 0 && rigs[shown] != null;
+    public SoulPlayerBoneRig Rig => Active ? rigs[shown] : null;
     public string DirectionName => Active ? rigs[shown].DirectionName : "";
     public SoulPlayerBoneRig.Motion CurrentMotion => Active ? rigs[shown].CurrentMotion : SoulPlayerBoneRig.Motion.Idle;
 
@@ -26,10 +27,13 @@ public sealed class SoulActorBoneView : MonoBehaviour
         for (int i = 0; i < SoulPlayerBoneLayout.Count && i < sprites.Length; i++)
         {
             Sprite sprite = sprites[i];
-            if (sprite == null || !TryOpaqueBounds(sprite, out float minX, out float minY, out float maxX, out float maxY))
-                continue;
-            var layout = SoulPlayerBoneLayout.FromBounds(
-                SoulPlayerBoneLayout.Names[i], minX, minY, maxX, maxY, LeadArm(i), Stride(i));
+            if (sprite == null || sprite.texture == null) continue;
+            Texture2D copy = CopyTexture(sprite.texture);
+            if (copy == null) continue;
+            var layout = SoulPlayerBoneLayout.FromCopiedTexture(
+                SoulPlayerBoneLayout.Names[i], copy.GetPixels32(), copy.width, copy.height, sprite.rect, LeadArm(i), Stride(i));
+            Destroy(copy);
+            if (layout == null) continue;
             var root = new GameObject("ActorBone_" + SoulPlayerBoneLayout.Names[i]).transform;
             root.SetParent(host, false);
             var rig = SoulPlayerBoneRig.Create(root, sprite, scale, layout);
@@ -38,7 +42,7 @@ public sealed class SoulActorBoneView : MonoBehaviour
                 Destroy(root.gameObject);
                 continue;
             }
-            rig.FitPoseToHeight(maxY - minY);
+            rig.FitPoseToHeight(layout.BodyHeight);
             rig.MotionTimeOffset = timeOffset;
             rig.AttackDuration = SoulPlayerBoneRig.AttackCycleSeconds;
             view.roots[i] = root;
@@ -105,48 +109,6 @@ public sealed class SoulActorBoneView : MonoBehaviour
     {
         if (octant == 2 || octant == SoulPlayerBoneLayout.SouthIndex) return 0f;
         return octant % 2 == 0 ? 2.5f : 1.5f;
-    }
-
-    static bool TryOpaqueBounds(Sprite sprite, out float minX, out float minY, out float maxX, out float maxY)
-    {
-        minX = minY = maxX = maxY = 0f;
-        Texture2D source = sprite.texture;
-        if (source == null) return false;
-        Texture2D copy = CopyTexture(source);
-        if (copy == null) return false;
-        Color32[] pixels = copy.GetPixels32();
-        int width = copy.width;
-        int height = copy.height;
-        Destroy(copy);
-
-        int x0 = Mathf.RoundToInt(sprite.rect.x);
-        int y0 = Mathf.RoundToInt(sprite.rect.y);
-        int rectW = Mathf.RoundToInt(sprite.rect.width);
-        int rectH = Mathf.RoundToInt(sprite.rect.height);
-        bool any = false;
-        for (int cy = 0; cy < rectH; cy++)
-        for (int cx = 0; cx < rectW; cx++)
-        {
-            int col = x0 + cx;
-            int row = y0 + cy;
-            if (col < 0 || row < 0 || col >= width || row >= height) continue;
-            if (pixels[row * width + col].a < 8) continue;
-            float top = height - 1 - row;
-            if (!any)
-            {
-                any = true;
-                minX = maxX = col;
-                minY = maxY = top;
-            }
-            else
-            {
-                if (col < minX) minX = col;
-                if (col > maxX) maxX = col;
-                if (top < minY) minY = top;
-                if (top > maxY) maxY = top;
-            }
-        }
-        return any && maxX > minX && maxY > minY;
     }
 
     static Texture2D CopyTexture(Texture2D source)

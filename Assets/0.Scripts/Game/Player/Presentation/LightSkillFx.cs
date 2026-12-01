@@ -647,8 +647,11 @@ public sealed class LightSkillFx : MonoBehaviour, IPoolable
         if (!hitIds.Add(id) || !hit.TryGetComponent<IDamageable>(out IDamageable damageable)) return false;
         EnemyHealth health = damageable as EnemyHealth;
         float previousHealth = health != null ? health.CurrentHealth : 0f;
-        if (skill.Id == HeatWaveSkillId && health != null)
-            health.TakeDamage(damage, HeatWaveKnockbackMultiplier);
+        if (health != null)
+        {
+            float knockbackMultiplier = skill.Id == HeatWaveSkillId ? HeatWaveKnockbackMultiplier : 1f;
+            health.TakeDamage(damage, knockbackMultiplier, skill.Element);
+        }
         else
             damageable.TakeDamage(damage);
         bool landed = health == null || health.CurrentHealth < previousHealth;

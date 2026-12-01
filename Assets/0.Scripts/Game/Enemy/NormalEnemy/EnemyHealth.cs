@@ -27,9 +27,14 @@ public sealed class EnemyHealth : MonoBehaviour, IDamageable
     /// <summary>Died 이후, 죽은 위치가 유효한 동안 한 번 알립니다. 처치 위치 기준 후속 드랍에 사용합니다.</summary>
     public event System.Action<EnemyHealth> Defeated;
     public static event System.Action<EnemyHealth, float> DamageApplied;
+    public static event System.Action<EnemyHealth, float, string> DamageAppliedWithElement;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    private static void ResetDamageObservers() => DamageApplied = null;
+    private static void ResetDamageObservers()
+    {
+        DamageApplied = null;
+        DamageAppliedWithElement = null;
+    }
 
     private SpriteRenderer[] visuals;
     private Color[] originalColors;
@@ -161,12 +166,18 @@ public sealed class EnemyHealth : MonoBehaviour, IDamageable
 
     public void TakeDamage(float damage, float knockbackDistanceMultiplier)
     {
+        TakeDamage(damage, knockbackDistanceMultiplier, null);
+    }
+
+    public void TakeDamage(float damage, float knockbackDistanceMultiplier, string element)
+    {
         if (damage <= 0f || float.IsNaN(damage) || IsDead || invulnerable || !isActiveAndEnabled)
             return;
 
         CurrentHealth = Mathf.Max(0f, CurrentHealth - damage);
         UpdateHealthUI();
         DamageApplied?.Invoke(this, damage);
+        DamageAppliedWithElement?.Invoke(this, damage, element);
 
         if (CurrentHealth <= 0f)
         {

@@ -1,5 +1,97 @@
 # 작업 인수인계
 
+## 2026-12-01 MainScene 보스 원형 폭발 타이밍 변경 취소
+
+- 앞당겨 재생하는 변경과 Implosion_32부터 재생하는 변경을 모두 취소했다. 예고 종료와 피해 판정 시점에 전체 Implosion 시퀀스가 첫 프레임부터 재생되는 기존 방식이다.
+- 두 보스 코드 파일이 작업 전 Git 내용과 일치함을 확인했다. Unity 실행과 테스트 0개. 직접 확인은 Tools > Play From Title 해제 → MainScene > Play → Boss Encounter의 다음 보스 즉시 소환 → 보스 HP 절반 이하다. 예고가 끝난 뒤 기존 순서로 이펙트가 재생되며 이상이 있으면 Console 첫 오류와 BossAttackHitVfx를 확인한다.
+
+## 2026-12-01 MainScene 보스 원형 예고 완료와 섬광 동기화
+
+- 예고가 차는 동안은 원형 경고를 표시한다. 다 찬 순간 피해 판정과 같은 호출에서 Implosion_32 섬광부터 재생하고 이후 확산 프레임을 보여 준다. 등장용 붉은 확산 경로를 유지한다.
+- Implosion 스프라이트를 비교해 폭발 섬광 시작 프레임을 선택했다. Boss.Runtime 별도 컴파일과 변경 파일 diff 공백 검사 통과. Unity 재생과 테스트 러너 실행 0개. MainScene 및 NanumGothic 에셋의 작업 트리 변경은 보존했다.
+- 직접 확인은 Tools > Play From Title 해제 → MainScene > Play → Boss Encounter의 다음 보스 즉시 소환 → 보스 HP 절반 이하 순서다. 원이 다 차는 순간 섬광과 피해가 함께 발생해야 한다. 섬광이 없으면 Console 첫 오류와 Implosion_32의 Sprite 임포트를 확인한다.
+
+## 2026-12-01 MainScene 보스 2페이즈 원형 폭발 선행 재생
+
+- 야수 좀비의 일반 2페이즈 원형 폭발 그림을 예고 시작 시점으로 이동했다. MainScene 일정 프리팹의 예고는 1.5초로, 기존 양손 모션 시작과 피해 시점보다 1.5초 일찍 그림이 시작한다. 패턴이 타격 전에 중단되면 그림을 정리한다. 등장용 붉은 확산은 기존 타격 시점에 호출한다.
+- Boss.Runtime 별도 컴파일 및 diff 공백 검사 통과. Unity 플레이와 테스트 러너 실행 0개. 실제 폭발 그림과 피해 타이밍은 MainScene에서 확인해야 한다.
+- 직접 확인은 Tools > Play From Title 해제 → MainScene > Play → Boss Encounter의 다음 보스 즉시 소환 → 보스 HP 절반 이하다. 예고 시작과 폭발 그림 시작이 같고, 피해는 예고가 다 차고 양손 모션이 시작할 때 발생한다. 그림이 안 보이면 Console 첫 오류와 BossAttackHitVfx, Implosion 스프라이트 임포트를 확인한다.
+
+## 2026-12-01 MainScene 데미지 숫자 테두리 절반
+
+- 검은 테두리의 TMP 설정을 0.75에서 0.375로 줄였다.
+- Assembly-CSharp 별도 컴파일 통과. Unity 재생과 테스트 러너 실행 0개. Tools > Play From Title 해제 → MainScene > Play → DamageNumberDisplay의 샘플 숫자 표시 (Play 중)에서 검은 테두리가 얇아졌는지 확인한다. 표시가 없으면 프리팹 Font와 Console 첫 오류를 확인한다.
+
+## 2026-12-01 MainScene 데미지 숫자 글꼴 K_Damage 9번
+
+- ZIP의 K_Damage (9).ttf로 숫자 0~9를 담은 정적 TMP SDF를 만들어 데미지 표시 프리팹에 연결했다. 숫자 크기는 기존 1.25배인 52.5 / 67.5 / 82.5다.
+- Unity 6000.5.0f1 격리 프로젝트에서 숫자 글리프 10개 및 굵은 123 메시 생성을 확인했다. 테스트 러너 실행 0개. 실제 MainScene 화면 확인은 남았다.
+- 직접 확인은 Tools > Play From Title 해제 → MainScene > Play → GameManager 아래 DamageNumberDisplay의 샘플 숫자 표시 (Play 중)이다. 9번 글꼴로 123이 보인다. 이상이 있으면 프리팹 Font가 K_Damage (9) SDF인지와 Console 첫 오류를 확인한다.
+
+## 2026-12-01 MainScene K_Damage 2번과 데미지 숫자 1.25배
+
+- ZIP의 K_Damage (2).ttf로 숫자 0~9를 담은 정적 TMP SDF를 만들어 데미지 표시 프리팹에 연결했다. 숫자 크기 구간은 52.5 / 67.5 / 82.5다.
+- Unity 6000.5.0f1 격리 프로젝트에서 숫자 글리프 10개 및 크기 82.5의 123 메시 생성 확인. Assembly-CSharp 별도 컴파일 통과. 테스트 러너 실행 0개. 실제 MainScene 화면 확인은 남았다.
+- 직접 확인은 Tools > Play From Title 해제 → MainScene > Play → GameManager 아래 DamageNumberDisplay의 샘플 숫자 표시 (Play 중)이다. 2번 글꼴의 더 큰 123이 보인다. 이상이 있으면 프리팹 Font가 K_Damage (2) SDF인지와 Console 첫 오류를 확인한다.
+
+## 2026-12-01 MainScene Sprint 쿨타임 Fill Amount 감소
+
+- Sprint 사용 직후 원형 덮개 Fill Amount가 1에서 시작해 쿨타임이 끝날 때 0이 된다. 기존 반시계 방향과 남은 초를 사용한다. 버튼 자체 Image를 사용하는 구성은 준비 상태에서 Simple로 표시한다.
+- Unity 참조로 Assembly-CSharp 컴파일 통과. Unity 재생과 테스트 러너 실행 0개. 직접 확인은 Tools > Play From Title 해제 → MainScene > Play → Sprint 버튼 탭이다. Cooldown Image가 가득 찬 상태에서 줄어들고 준비되면 사라진다. 이상이 있으면 Cooldown Image 참조와 Console 첫 오류를 확인한다.
+
+## 2026-12-01 MainScene Sprint 쿨타임 원형 방향 반전
+
+- SprintCooldownUI의 Sprint 원형 채움은 12시에서 반시계 방향으로 진행한다. 같은 컴포넌트를 쓰는 전략 버튼은 시계 방향으로 진행한다. 남은 초 표시와 쿨타임 진행률 계산은 유지했다.
+- Unity 기존 참조로 Assembly-CSharp 별도 출력 컴파일 통과. Unity 실행 및 테스트 러너 실행 0개. 직접 확인은 Tools > Play From Title 해제 → MainScene > Play → Sprint 버튼 탭이다. 숫자는 남은 초를 표시하고 원형은 반시계로 차오른다. 보이지 않으면 Console 첫 오류와 SprintCooldownUI의 Cooldown Image 참조를 확인한다.
+
+## 2026-12-01 MainScene 데미지 숫자 포물선 좌우 무작위
+
+- 표시할 때마다 포물선의 왼쪽·오른쪽 방향을 같은 확률로 정하고 사라질 때까지 유지한다. 숫자 풀에서 다시 꺼낼 때 다시 정한다.
+- Unity 6000.5.0f1 격리 프로젝트에서 64회 표시·재사용 중 양쪽 이동을 확인했다. 기존 1초 회수와 Punch Scale도 확인했다. 테스트 러너 실행 0개. 실제 MainScene 화면 확인은 남았다.
+- 직접 확인은 Tools > Play From Title 해제 → MainScene > Play → GameManager 아래 DamageNumberDisplay의 샘플 숫자 표시 (Play 중)를 여러 번 누르는 것이다. 숫자가 왼쪽과 오른쪽으로 섞여 튀며, 같은 방향이 연속 나올 수 있다. 이상이 있으면 Animation Style이 Arc Bounce인지와 Console 첫 오류를 확인한다.
+
+## 2026-12-01 MainScene 데미지 숫자 1초 포물선 낙하
+
+- 프리팹과 스크립트 기본 표시 시간을 1초로 줄이고 Animation Style 기본값을 Arc Bounce로 설정했다. 숫자는 크기를 유지하며 오른쪽으로 포물선을 그려 최초 위치보다 낮은 곳까지 내려가고 사라진다. Punch Scale은 Inspector 선택지로 보관했다.
+- Unity 6000.5.0f1 격리 프로젝트에서 포물선 상승·하강과 종료 좌표, 1초 회수, Punch Scale 전환, 색·테두리를 확인했다. 테스트 러너 실행 0개. 실제 MainScene 화면 확인은 남았다.
+- 직접 확인은 Tools > Play From Title 해제 → MainScene > Play → GameManager 아래 DamageNumberDisplay의 샘플 숫자 표시 (Play 중)이다. 세 숫자가 오른쪽 위로 튀었다가 아래로 내려오며 약 1초 후 사라진다. 결과가 다르면 프리팹 Animation Style, Lifetime, Console 첫 오류를 확인한다.
+
+## 2026-12-01 MainScene 데미지 숫자 표시 시간 1.4초
+
+- 스크립트 기본값과 데미지 숫자 프리팹의 표시 시간을 1.4초로 변경했다. 최대 크기는 표시 시간의 25%인 0.35초에 도달한다.
+- 프리팹 연결과 값, Git diff 공백을 확인했다. Unity 실행·테스트 0개. 직접 확인은 Tools > Play From Title 해제 → MainScene > Play → DamageNumberDisplay의 샘플 숫자 표시 (Play 중)이다. 약 1.4초 뒤 사라져야 한다. 시간이 다르면 프리팹의 Lifetime을, 표시가 없으면 Console 첫 오류를 확인한다.
+
+## 2026-12-01 MainScene 데미지 숫자의 두꺼운 검은 테두리
+
+- 데미지 숫자의 TMP 검은 테두리 두께를 0.15에서 0.75로 올렸다. 모바일 SDF 셰이더의 외곽선 키워드를 숫자별 머티리얼에 켜고 메시 패딩을 갱신한다.
+- Unity 6000.5.0f1 격리 프로젝트에서 검은색, 두께 0.75, 외곽선 키워드와 기존 색·스케일·좌표 검증 통과. 테스트 러너 실행 0개. MainScene의 실제 가독성 확인은 남았다.
+- 직접 확인은 Tools > Play From Title 해제 → MainScene > Play → GameManager 아래 DamageNumberDisplay의 샘플 숫자 표시 (Play 중)이다. 흰색·빨강·파랑 123에 굵은 검은 테두리가 보여야 한다. 테두리가 안 보이면 Console 첫 오류와 프리팹의 Font 참조를 확인한다.
+
+## 2026-12-01 MainScene 데미지 숫자의 상승 제거
+
+- 데미지 숫자의 위쪽 이동을 제거했다. 표시 시작 위치에서 50% → 150% → 50%로 변하며 서서히 사라진다.
+- Unity 6000.5.0f1 격리 프로젝트에서 시작·최대·종료 시점의 표시 좌표가 같고 색상과 크기 변화가 동작하는 것을 확인했다. 테스트 러너 실행 0개. MainScene 화면 확인은 남았다.
+- 직접 확인은 Tools > Play From Title 해제 → MainScene > Play → GameManager 아래 DamageNumberDisplay의 샘플 숫자 표시 (Play 중)이다. 숫자가 처음 위치에서 커졌다 작아지며 사라진다. 표시가 없으면 Console 첫 오류와 프리팹의 Font 참조를 확인한다.
+
+## 2026-12-01 MainScene 데미지 숫자 속성 색과 펀치 스케일
+
+- 기본 자동탄·무속성·물리 피해는 흰색이다. 스킬 피해는 전투 표의 속성을 전달해 불은 빨강, 물은 파랑으로 표시한다. 얼음·바람·땅·번개·에너지는 기존 스킬 시각 계열의 색을 사용하고 플레이어 피격은 기존 빨강을 사용한다.
+- 데미지 숫자는 기본 표시 시간 0.8초의 첫 0.2초 동안 50%에서 150%로 커지고 남은 시간에 50%로 줄어든다. 위로 올라가고 페이드되는 기존 동작과 정수 반올림 표시를 사용한다.
+- Unity의 기존 참조를 사용해 Enemy.Runtime과 Assembly-CSharp를 별도 출력으로 컴파일했다. 격리 Unity 프로젝트에서 실제 데미지 표시와 EnemyHealth로 흰색·빨강·파랑, 50%·150%·50%, 풀 재사용 시 시작 크기를 확인했다. 테스트 러너 실행 0개, MainScene 실제 화면 및 실전 스킬 확인은 남았다.
+- 직접 확인은 Tools > Play From Title 해제 → MainScene > Play → GameManager 아래 DamageNumberDisplay 컴포넌트 메뉴의 샘플 숫자 표시 (Play 중)이다. 왼쪽부터 흰색·빨강·파랑 123이 각각 커졌다 줄어든다. 기본 자동탄·불 스킬·물 스킬로 적을 공격해 실제 피해 표시를 확인한다. 이상이 있으면 Console 첫 오류와 프리팹 Font, 해당 스킬의 전투 표 속성을 확인한다.
+
+## 2026-12-01 MainScene 데미지 숫자에 K_Damage 적용
+
+- DamageFont.zip의 첫 파일 K_Damage (1).ttf로 숫자 0~9를 포함한 정적 TMP SDF를 생성해 DamageNumberDisplay 프리팹에 연결했다. 직전 정수 반올림 표시를 사용한다.
+- Unity 6000.5.0f1 격리 프로젝트에서 저장된 폰트를 다시 읽어 숫자 글리프 10개와 굵은 샘플 123의 TMP 메시 생성을 확인했다. 자동 테스트 러너 실행 0개. MainScene 화면 확인은 남았다.
+- 직접 확인은 Tools > Play From Title 해제 → MainScene > Play → GameManager 아래 DamageNumberDisplay의 샘플 숫자 표시 (Play 중)이다. 새 글꼴의 노란색 123이 보여야 한다. 표시가 없으면 Console 첫 오류와 프리팹 Font의 K_Damage (1) SDF 연결을 확인한다.
+
+## 2026-12-01 MainScene 데미지 숫자 글꼴과 정수 표시
+
+- 피해 숫자는 정수 자릿수로 반올림해 표시한다. 실제 피해량과 글자 크기 구간은 원래 값을 사용한다. 데미지 프리팹의 폰트는 LiberationSans SDF로 교체하고 굵게 표시한다.
+- 프리팹의 폰트 GUID와 숫자 글리프를 정적으로 확인했다. Unity 실행·컴파일·테스트 0개. MainScene Game 뷰의 글꼴 및 외곽선 확인이 남았다.
+- 직접 확인: Tools > Play From Title 해제 → MainScene > Play → GameManager 아래 DamageNumberDisplay 인스턴스의 컴포넌트 메뉴에서 샘플 숫자 표시 (Play 중) 선택. 샘플 피해량 123.4는 검은 외곽선의 굵은 노란색 123으로 보여야 한다. 추가로 적을 공격하거나 피격되어 정수 표시를 확인한다. 표시가 없으면 Console 첫 오류와 프리팹 Font 및 MainCamera 태그를 확인한다.
+
 ## 2026-12-01 MainScene 기본 광탄 분홍색
 
 - 플레이어 기본 자동탄의 비행에 쓰이는 `BasicLightBolt`를 분홍색으로 굽고 흰 중심을 유지했다. 원본 팔레트는 `tools/PixelFxBake/skills/basic.js`에 있다.

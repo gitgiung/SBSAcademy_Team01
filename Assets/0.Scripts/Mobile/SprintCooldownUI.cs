@@ -74,7 +74,7 @@ public sealed class SprintCooldownUI : MonoBehaviour
         cooldownImage.type = UnityEngine.UI.Image.Type.Filled;
         cooldownImage.fillMethod = UnityEngine.UI.Image.FillMethod.Radial360;
         cooldownImage.fillOrigin = (int)UnityEngine.UI.Image.Origin360.Top;
-        cooldownImage.fillClockwise = true;
+        cooldownImage.fillClockwise = tactical;
         // 자식 덮개 Image가 버튼 클릭을 가로채지 않게 합니다. 버튼 자체 Image는 유지합니다.
         if (cooldownImage.gameObject != gameObject) cooldownImage.raycastTarget = false;
     }
@@ -98,14 +98,19 @@ public sealed class SprintCooldownUI : MonoBehaviour
     {
         ResolvePlayer();
         float remaining = 0f;
-        float fill = 1f;
+        float fill = 0f;
         if (player != null)
         {
             remaining = tactical ? player.TacticalCooldownRemaining : player.DashCooldownRemaining;
-            fill = tactical ? 1f - player.TacticalCooldownProgress : player.DashCooldownProgress;
+            fill = 1f - (tactical ? player.TacticalCooldownProgress : player.DashCooldownProgress);
         }
 
-        if (cooldownImage != null) cooldownImage.fillAmount = fill;
+        if (cooldownImage != null)
+        {
+            if (cooldownImage.gameObject == gameObject)
+                cooldownImage.type = remaining > 0f ? UnityEngine.UI.Image.Type.Filled : UnityEngine.UI.Image.Type.Simple;
+            cooldownImage.fillAmount = fill;
+        }
         ShowCooldown(remaining);
     }
 

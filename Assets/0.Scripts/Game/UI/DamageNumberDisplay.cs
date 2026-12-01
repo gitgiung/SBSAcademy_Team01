@@ -8,19 +8,26 @@ public sealed class DamageNumberDisplay : MonoBehaviour
 {
     [SerializeField] private TMP_FontAsset font;
     [SerializeField] private Camera targetCamera;
-    [SerializeField] private Color enemyColor = new Color(1f, .85f, .2f);
+    [SerializeField] private Color enemyColor = Color.white;
     [SerializeField] private Color playerColor = new Color(1f, .25f, .25f);
-    [SerializeField, Min(.1f)] private float lifetime = .8f;
-    [SerializeField, Min(0f)] private float riseDistance = 70f;
+    [SerializeField, Min(.1f)] private float lifetime = 1f;
+    [SerializeField] private NumberAnimation animationStyle = NumberAnimation.ArcBounce;
     [SerializeField] private Vector3 worldOffset = new Vector3(0f, .7f, 0f);
     [SerializeField, Range(1, 100)] private int maxNumbers = 48;
 
+    private readonly System.Random arcRandom = new System.Random();
     private readonly List<Number> numbers = new List<Number>();
     private readonly Stack<Number> availableNumbers = new Stack<Number>();
     private Canvas canvas;
     private RectTransform canvasRect;
     private bool warnedMissingCamera;
     private bool suppressed;
+
+    private enum NumberAnimation
+    {
+        ArcBounce = 0,
+        PunchScale = 1
+    }
 
     private sealed class Number
     {
@@ -29,18 +36,34 @@ public sealed class DamageNumberDisplay : MonoBehaviour
         internal Vector3 worldPosition;
         internal Color color;
         internal float age;
+        internal int arcDirection;
     }
 
     private void OnEnable()
     {
-        EnemyHealth.DamageApplied += OnEnemyDamage;
+        EnemyHealth.DamageAppliedWithElement += OnEnemyDamage;
         Player.DamageApplied += OnPlayerDamage;
     }
 
-    private void OnEnemyDamage(EnemyHealth enemy, float damage)
+    private void OnEnemyDamage(EnemyHealth enemy, float damage, string element)
     {
         if (enemy != null && enemy.gameObject.scene == gameObject.scene)
-            Show(damage, enemy.transform.position, enemyColor);
+            Show(damage, enemy.transform.position, EnemyDamageColor(element));
+    }
+
+    private Color EnemyDamageColor(string element)
+    {
+        return element switch
+        {
+            "ELEM_FIRE" => new Color32(255, 74, 74, 255),
+            "ELEM_WATER" => new Color32(71, 145, 255, 255),
+            "ELEM_ICE" => new Color32(140, 219, 255, 255),
+            "ELEM_WIND" => new Color32(184, 242, 179, 255),
+            "ELEM_EARTH" => new Color32(184, 140, 82, 255),
+            "ELEM_LIGHTNING" => new Color32(255, 235, 89, 255),
+            "ELEM_ENERGY" => new Color32(184, 102, 255, 255),
+            _ => enemyColor
+        };
     }
 
     private void OnPlayerDamage(Player player, float damage)
@@ -76,10 +99,11 @@ public sealed class DamageNumberDisplay : MonoBehaviour
         number.worldPosition = position + worldOffset;
         number.color = color;
         number.age = 0f;
+        number.arcDirection = arcRandom.Next(2) == 0 ? -1 : 1;
 
         TextMeshProUGUI label = number.text;
-        label.text = damage.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
-        label.fontSize = damage < 32f ? 42f : damage < 62f ? 54f : 66f;
+        label.text = damage.ToString("0", System.Globalization.CultureInfo.InvariantCulture);
+        label.fontSize = (damage < 32f ? 42f : damage < 62f ? 54f : 66f) * 1.25f;
         label.transform.SetAsLastSibling();
         Position(number);
         label.gameObject.SetActive(true);
@@ -95,9 +119,12 @@ public sealed class DamageNumberDisplay : MonoBehaviour
         label.alignment = TextAlignmentOptions.Center;
         label.raycastTarget = false;
         label.outlineColor = Color.black;
-        label.outlineWidth = .15f;
+        label.outlineWidth = .375f;
         label.rectTransform.sizeDelta = new Vector2(240f, 80f);
-        return new Number { text = label, outlineMaterial = label.fontMaterial };
+        Material outlineMaterial = label.fontMaterial;
+        outlineMaterial.EnableKeyword(ShaderUtilities.Keyword_Outline);
+        label.UpdateMeshPadding();
+        return new Number { text = label, outlineMaterial = outlineMaterial };
     }
 
     private void BuildCanvas()
@@ -138,7 +165,26 @@ public sealed class DamageNumberDisplay : MonoBehaviour
         number.text.enabled = screen.z > 0f;
         RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRect, screen, null, out Vector2 local);
         float progress = Mathf.Clamp01(number.age / Mathf.Max(.1f, lifetime));
-        number.text.rectTransform.anchoredPosition = local + Vector2.up * (Mathf.Max(0f, riseDistance) * progress);
+        RectTransform rect = number.text.rectTransform;
+        if (animationStyle == NumberAnimation.PunchScale)
+        {
+            const float peakTime = .25f;
+            float scale = progress <= peakTime
+                ? Mathf.SmoothStep(.5f, 1.5f, progress / peakTime)
+                : Mathf.SmoothStep(1.5f, .5f, (progress - peakTime) / (1f - peakTime));
+            rect.anchoredPosition = local;
+            rect.localScale = Vector3.one * scale;
+        }
+        else
+        {
+            const float travelDistance = 72f;
+            const float arcHeight = 72f;
+            const float landingDrop = 28f;
+            float height = 4f * arcHeight * progress * (1f - progress) - landingDrop * progress;
+            rect.anchoredPosition = local + new Vector2(number.arcDirection * travelDistance * progress, height);
+            rect.localScale = Vector3.one;
+        }
+
         Color color = number.color;
         color.a *= 1f - progress;
         number.text.color = color;
@@ -157,15 +203,23 @@ public sealed class DamageNumberDisplay : MonoBehaviour
     {
         if (!Application.isPlaying) return;
         if (targetCamera == null) targetCamera = Camera.main;
-        Vector3 position = targetCamera != null
-            ? targetCamera.ViewportToWorldPoint(new Vector3(.5f, .5f, targetCamera.nearClipPlane + 1f)) - worldOffset
-            : transform.position;
-        Show(123f, position, enemyColor);
+        if (targetCamera == null) return;
+
+        PreviewDamage(.33f, null);
+        PreviewDamage(.5f, "ELEM_FIRE");
+        PreviewDamage(.67f, "ELEM_WATER");
+    }
+
+    private void PreviewDamage(float viewportX, string element)
+    {
+        Vector3 viewportPoint = new Vector3(viewportX, .5f, targetCamera.nearClipPlane + 1f);
+        Vector3 position = targetCamera.ViewportToWorldPoint(viewportPoint) - worldOffset;
+        Show(123.4f, position, EnemyDamageColor(element));
     }
 
     private void OnDisable()
     {
-        EnemyHealth.DamageApplied -= OnEnemyDamage;
+        EnemyHealth.DamageAppliedWithElement -= OnEnemyDamage;
         Player.DamageApplied -= OnPlayerDamage;
         foreach (Number number in numbers) Destroy(number.outlineMaterial);
         foreach (Number number in availableNumbers) Destroy(number.outlineMaterial);

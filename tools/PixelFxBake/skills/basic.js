@@ -1,22 +1,23 @@
-// Neutral basic attack: a small white core and a short pale-gold tail.
+// Neutral basic attack: a small white core and a short pink tail.
 // Uses the same pixelfx primitives and exporter as the other combat effects.
 import { TAU, WHITE, hex } from "../../core/index.js";
 
-const GOLD = hex("#ffe7a3"), PALE = hex("#fff5d5"), RIM = hex("#e6c77a");
+const PINK = hex("#ff80bc"), PINK_PALE = hex("#ffdef0"), PINK_RIM = hex("#df4d9c");
+const GOLD = hex("#ffe7a3"), PALE = hex("#fff5d5");
 
 function flight(p, t) {
   const pulse = .5 + .5 * Math.sin(t * TAU / .4);
-  p.glowLine(-2, 0, -16, 0, 4.5, GOLD, .20);
+  p.glowLine(-2, 0, -16, 0, 4.5, PINK, .20);
   for (let x = -16; x <= -3; x++) {
     const strength = (x + 17) / 15;
-    p.dot(x, Math.sin(x * .55 + t * TAU / .4) * .6, x < -9 ? RIM : GOLD, strength * .85);
-    if (x > -10) p.px(x, 0, PALE, strength * .9);
+    p.dot(x, Math.sin(x * .55 + t * TAU / .4) * .6, x < -9 ? PINK_RIM : PINK, strength * .85);
+    if (x > -10) p.px(x, 0, PINK_PALE, strength * .9);
   }
-  p.disc(0, 0, 5.5 + pulse * .3, RIM, 1);
-  p.disc(.4, 0, 4.5, GOLD, 1);
-  p.disc(.8, 0, 3.3, PALE, 1);
+  p.disc(0, 0, 5.5 + pulse * .3, PINK_RIM, 1);
+  p.disc(.4, 0, 4.5, PINK, 1);
+  p.disc(.8, 0, 3.3, PINK_PALE, 1);
   p.disc(1.1, -.3, 2.5, WHITE, 1);
-  p.glow(0, 0, 9, GOLD, .24);
+  p.glow(0, 0, 9, PINK, .24);
 }
 
 function impact(p, t) {

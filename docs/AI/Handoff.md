@@ -1,5 +1,31 @@
 # 작업 인수인계
 
+## 2026-12-02 MainScene 데미지 숫자 크기·기준 피해량 Inspector 조절
+
+- `DamageNumberDisplay`에 `숫자 크기 (피해량 구간별)` 항목을 추가했다. 중간 기준 피해량(기본 32), 큰 기준 피해량(기본 62), 작은·중간·큰 글자 크기(기본 52.5 / 67.5 / 82.5)를 Inspector에서 바꾼다. 기본값은 기존 고정식 `(42/54/66) × 1.25`와 같아 값을 바꾸기 전까지 화면은 그대로다. 큰 기준이 중간 기준보다 작으면 중간 기준으로 맞춘다.
+- 시작 시 사용자가 바꿔 둔 프리팹 값(Font = PressStart2P Damage SDF, maxNumbers = 24)은 그대로 두었다. 새 필드는 프리팹 YAML에 아직 없으며 코드 기본값이 적용된다.
+- 검증: `tools/AndroidReadinessValidation/RunCompile.ps1`로 7개 어셈블리 별도 컴파일 exit 0. 구간 경계는 기존 식과 코드로 대조했다. Unity Play·테스트 러너 0개.
+- 직접 확인: Play를 끈 상태에서 `Assets/1.Prefabs/DamageNumberDisplay.prefab` 선택 → Inspector `숫자 크기 (피해량 구간별)` 값 변경 → `Tools > Play From Title` 해제 → `MainScene` Play → 적 공격 또는 `샘플 숫자 표시 (Play 중)`(123.4는 큰 크기). 피해량 구간에 맞는 크기로 보여야 한다. 크기는 숫자가 나타날 때마다 다시 정하므로 Play 중 값 변경도 다음 숫자부터 반영된다. 항목이 안 보이면 Console 컴파일 오류를 확인한다.
+
+## 2026-12-02 MainScene 데미지 숫자 폰트 후보 4종 추가와 줄바꿈 수정
+
+- 사용자가 비교 페이지에서 고른 Chakra Petch(Bold), Orbitron(Black 900), Press Start 2P, Silkscreen(Bold)을 숫자 0~9 정적 SDF로 만들어 `Assets/UI/Fonts`에 `<이름> Damage SDF.asset`으로 추가했다. 원본 ttf와 각 `<이름>-OFL.txt`를 함께 두었다(모두 SIL OFL 1.1). Orbitron은 공식 저장소에 가변 폰트만 있어 Google Fonts 배포본의 900 고정 파일을 사용했다. 프리팹 Font는 Black Han Sans 그대로이며, 사용자가 Font 칸을 바꿔 비교한 뒤 하나를 고를 예정이다.
+- 버그: 숫자 칸 폭 240에서 TMP 줄바꿈이 켜져 있어 Press Start 2P는 3자리, Orbitron·Silkscreen은 4자리, Black Han Sans·Chakra Petch도 5자리부터 숫자가 두 줄로 나뉘었다. `DamageNumberDisplay.CreateNumber`에 `textWrappingMode = NoWrap`을 추가했다.
+- 검증: Unity 6000.5.0f1 격리 프로젝트(`%LOCALAPPDATA%\Temp\bhs`)에서 4종 모두 숫자 10/10, 정적 모드, 모바일 SDF 셰이더 확인. 게임 설정(굵게, 테두리 0.375, 240×80, 52.5/67.5/82.5)으로 27~99999를 측정해 수정 전 두 줄 재현, NoWrap 적용 시 5종 모두 한 줄 확인. 아틀라스 이미지로 글자 모양 확인. 새 GUID 8개 중복 없음. 원본 MainScene Play, Unity 테스트 러너 0개. 저장소 회귀 테스트는 추가하지 않았다(대상 코드가 Assembly-CSharp라 테스트 asmdef에서 참조 불가, 격리 측정으로 대체).
+- 직접 확인: Play 중이 아닐 때 Project의 `Assets/1.Prefabs/DamageNumberDisplay.prefab` 선택 → Inspector `Font` 칸에 비교할 `<이름> Damage SDF`를 넣음 → `Tools > Play From Title` 해제 → `MainScene` Play → `GameManager` 아래 `DamageNumberDisplay`의 `샘플 숫자 표시 (Play 중)`와 실제 전투. 숫자는 한 줄이어야 한다. 숫자 오브젝트는 처음 만들 때 폰트를 정하므로 Play 중 Font를 바꾸면 이미 만든 숫자에는 반영되지 않는다. 최종 선택 후 쓰지 않는 후보 파일 정리가 필요하다.
+
+## 2026-12-02 MainScene 데미지 숫자 폰트를 OFL 폰트로 교체
+
+- 이유: K_Damage 폰트 3종(인벤 와우 데미지폰트 공유글 출처)은 파일 정보상 MD으뜸M(모리스디자인), YDI2002(윤디자인)와 그 변형으로, 상업적 사용·앱 포함 허가 근거가 없다.
+- 교체: Google Fonts 공식 저장소의 **Black Han Sans**(SIL OFL 1.1)를 `Assets/UI/Fonts/BlackHanSans-Regular.ttf`로 추가하고, 라이선스 원문을 `BlackHanSans-OFL.txt`로 함께 두었다. 숫자 0~9만 담은 정적 SDF `BlackHanSans Damage SDF.asset`(80pt, 패딩 8, 512×512, SDFAA, TMP 모바일 SDF 셰이더)을 만들어 `DamageNumberDisplay.prefab`의 Font에 연결했다. 크기·굵기·테두리·색·애니메이션 코드는 그대로다.
+- 검증: Unity 6000.5.0f1 격리 프로젝트(`%LOCALAPPDATA%\Temp\bhs`)에서 생성 후 숫자 10/10, 정적 모드 확인. 실제 표시 설정(굵게, 테두리 0.375, 82.5pt)으로 `1234567890` 메시 생성 10/10, 누락 글자 0, 테두리 키워드 켜짐. 아틀라스 이미지를 꺼내 0~9 글자 모양을 육안으로 확인했다. 새 GUID 2개는 기존 에셋과 겹치지 않는다. 원본 MainScene Play와 테스트 러너는 실행하지 않았다(0개).
+- 사용자 결정에 따라 참조 0개를 확인한 뒤 `K_Damage (1)/(2)/(9)`의 ttf·SDF와 meta 12개 파일을 삭제했다. 커밋 `f05f2802` 이력에 남아 있어 필요하면 복구할 수 있다.
+- 직접 확인: Unity가 새 파일 임포트를 끝낼 때까지 기다림 → `Tools > Play From Title` 해제 → `MainScene` → Play → `GameManager` 아래 `DamageNumberDisplay` 컴포넌트 메뉴의 `샘플 숫자 표시 (Play 중)`. 흰색·빨강·파랑 123이 Black Han Sans 굵은 글꼴과 검은 테두리로 보여야 한다. 네모(□)나 빈칸이면 프리팹 Font가 `BlackHanSans Damage SDF`인지, Console 첫 오류를 확인한다.
+
+## 2026-12-02 인수인계 문서 머지 충돌 표시 정리
+
+- 11-18 항목 사이에 남아 있던 `<<<<<<<`/`=======`/`>>>>>>>` 표시 3줄만 제거했다. 양쪽 기록(거리 소품~시연 발표자료, 레벨업 셔플 오류 수정)은 모두 그대로 남겼다. 코드·씬 변경 없음, Unity 실행·테스트 0개.
+
 ## 2026-12-01 MainScene 보스 원형 폭발 타이밍 변경 취소
 
 - 앞당겨 재생하는 변경과 Implosion_32부터 재생하는 변경을 모두 취소했다. 예고 종료와 피해 판정 시점에 전체 Implosion 시퀀스가 첫 프레임부터 재생되는 기존 방식이다.
@@ -107,7 +133,6 @@
 - 현재 `main` 작업 트리에 구현과 회귀 검사가 있다. Unity 6000.5.0f1 분리 복사본에서 스크립트 컴파일과 대상 PlayMode **7/7** 통과(실패·생략 0). MainScene 일시정지 버튼, 카드 흐름, 공격·전략 추첨 제외, 세 종류 장착 배지를 확인했다. 독립 검사에서 보유 모델 **9/9**, 전투 표·추첨 **35/35**가 통과했다. 화면 배치 육안 확인과 Android 실기기 터치 검증이 남았다.
 - 직접 확인: `Tools > Play From Title` 해제 → `MainScene` → `Play` → 오른쪽 위 일시정지 버튼. 탭 전환과 실제 스탯을 확인하고, 첫 일반·집중·전략 스킬 획득 후 장착 표시를 본다. 카드에서 장착 중 `제거` 안내, `장착 해제` 후 `제거` 취소·확인, 횟수 감소, 목록 갱신을 차례로 확인한다. 문제가 있으면 Console 첫 오류, `CombatUI`의 `CombatPopupController` 참조와 `Player Data`의 보유·장착을 확인한다.
 
-<<<<<<< HEAD
 ## 2026-11-18 MainScene 거리 소품 정리와 인벤토리 장착 표시
 
 - `MainScene > Ground > Street Props`에서 신호등 2개와 가로등 3개를 남겼다. 정류장·자판기·건물·나무 등 배치 12개와 해당 Hierarchy 참조만 제거했다. 타일맵 데이터와 기존 씬의 다른 블록, 소품 원본은 그대로다.
@@ -167,7 +192,7 @@
 - 현재 MainScene의 보스 일정은 3~18분 6회이고, 모두 야수 좀비 계열 프리팹이다. 다른 보스 후보, 전투 중 스킬 융합 발동, 최종 회차 이후 결과 연결은 시연에서 완료로 안내하지 않는다. 부활과 게임 오버 이미지는 `tools/RevivePopupValidation` 미리보기를 사용했다.
 - 검증: PPTX 패키지와 21장 순서·화면 크기를 검사했고 PowerPoint에서 렌더링을 확인했다. 시작 `main` / `4b4778d2`, 기존 미추적 팀 초안 보존. 임시 프로젝트의 Unity 6000.5.0f1 실행은 라이선스 권한 확인에서 중단됐다. Unity 컴파일·Play·Android 검증 미실행, Unity 테스트 0개. 원본 씬·프로젝트 설정·게임 코드는 수정하지 않았다.
 - 시연 리허설: 20번 발표자 메모 확인 → Unity `Tools > Play From Title` 해제 → `MainScene` Play → 이동·자동 사격 → `CombatPopupController`의 `테스트/경험치 13 획득` → 카드 선택 후 전투 재개 → `Boss Encounter`의 `다음 보스 즉시 소환`. 보스전에는 진행 시계가 멈추고 이동·패링·대시가 가능해야 한다. 소환이 작동하지 않으면 닫히지 않은 팝업과 Console 첫 오류를 확인한다. 라이선스 상태를 먼저 확인한 뒤 리허설을 진행한다.
-=======
+
 ## 2026-11-18 레벨업 팝업 셔플 코루틴 오류 수정
 
 - 시작 기준은 `main` `b01b1507`이다. 경험치 획득 시 컨트롤러가 비활성 `CombatLevelUpPopup`에 카드 데이터를 준비하는 동안 뷰가 셔플 코루틴을 시작해 Unity 오류가 발생했다.
@@ -175,7 +200,6 @@
 - Unity 6000.5.0f1의 임시 최소 프로젝트에서 해당 UI 소스로 컴파일하고 `LevelUpPopupTests`를 실행했다. 수정 전 1개 실패로 동일 오류를 재현했다. 수정 후 1/1 통과, 실패·생략 0, 종료 코드 0이다. 전투 시간이 0이어도 셔플 종료 후 카드와 리롤이 활성화되고 선택 콜백이 호출되는 것을 확인했다.
 - 직접 확인 순서는 Play 종료 및 컴파일 완료 → `Tools > Play From Title` 해제 → `MainScene` Play → Hierarchy의 `CombatUI`에서 `CombatPopupController` 컴포넌트 메뉴 `테스트/경험치 13 획득`이다. 셔플 후 리롤과 카드 선택이 되고 선택 후 전투가 재개되어야 한다. `테스트/경험치 30 획득 (연속 레벨업)`으로 두 번째 선택지에도 셔플이 시작되는지 확인한다. 이상 시 Console의 첫 오류와 Hierarchy의 `CombatLevelUpPopup` 활성 상태를 확인한다.
 - 다음 검증은 실제 `MainScene`의 경험치 아이템 획득·연속 레벨업·리롤 및 원격을 끈 Android 로컬 APK 패키징이다. 전체 프로젝트 테스트, 실제 씬 플레이와 Android 빌드는 이번 검증 범위 밖이다.
->>>>>>> e8f9362747929985e481856d115fcbf5c193b465
 
 ## 2026-11-18 Test와 원격 리소스 브랜치를 main에 통합
 

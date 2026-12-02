@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: 0ec786373b4a8054da2a0ef5c1588a3f
+guid: 52896db32e518984cb67e7e4c13d47f6
 TrueTypeFontImporter:
   externalObjects: {}
   serializedVersion: 4
@@ -9,7 +9,7 @@ TrueTypeFontImporter:
   characterPadding: 1
   includeFontData: 1
   fontNames:
-  - YDI2002
+  - Silkscreen
   fallbackFontReferences: []
   customCharacters: 
   fontRenderingMode: 0

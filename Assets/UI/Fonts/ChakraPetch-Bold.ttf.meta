@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: e8fdac994c4da0f4b83e00c7d61555c6
+guid: 6138c957f840b8d4c8b9708406839aa9
 TrueTypeFontImporter:
   externalObjects: {}
   serializedVersion: 4
@@ -9,7 +9,7 @@ TrueTypeFontImporter:
   characterPadding: 1
   includeFontData: 1
   fontNames:
-  - K_Damage 2002 Ignis
+  - Chakra Petch
   fallbackFontReferences: []
   customCharacters: 
   fontRenderingMode: 0

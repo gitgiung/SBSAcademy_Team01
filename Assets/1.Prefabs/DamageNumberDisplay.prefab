@@ -44,7 +44,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 74314f4bfd7745a6b9632af4637de1fa, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DamageNumberDisplay
-  font: {fileID: 11400000, guid: 6c86b5bd5a93165489c91eb6361752ed, type: 2}
+  font: {fileID: 11400000, guid: c6deff2d584243f4e8e0899adbcf06c5, type: 2}
   targetCamera: {fileID: 0}
   enemyColor: {r: 1, g: 1, b: 1, a: 1}
   playerColor: {r: 1, g: 0.25, b: 0.25, a: 1}
@@ -52,3 +52,8 @@ MonoBehaviour:
   animationStyle: 0
   worldOffset: {x: 0, y: 0.7, z: 0}
   maxNumbers: 48
+  mediumDamageThreshold: 32
+  largeDamageThreshold: 62
+  smallFontSize: 25
+  mediumFontSize: 50
+  largeFontSize: 65

@@ -15,6 +15,18 @@ public sealed class DamageNumberDisplay : MonoBehaviour
     [SerializeField] private Vector3 worldOffset = new Vector3(0f, .7f, 0f);
     [SerializeField, Range(1, 100)] private int maxNumbers = 48;
 
+    [Header("숫자 크기 (피해량 구간별)")]
+    [Tooltip("이 피해량 미만은 작은 크기로 표시합니다.")]
+    [SerializeField, Min(0f)] private float mediumDamageThreshold = 32f;
+    [Tooltip("이 피해량 이상은 큰 크기로 표시합니다. 중간 기준보다 작으면 중간 기준으로 맞춥니다.")]
+    [SerializeField, Min(0f)] private float largeDamageThreshold = 62f;
+    [Tooltip("중간 기준 미만 피해량의 글자 크기")]
+    [SerializeField, Min(1f)] private float smallFontSize = 52.5f;
+    [Tooltip("중간 기준 이상, 큰 기준 미만 피해량의 글자 크기")]
+    [SerializeField, Min(1f)] private float mediumFontSize = 67.5f;
+    [Tooltip("큰 기준 이상 피해량의 글자 크기")]
+    [SerializeField, Min(1f)] private float largeFontSize = 82.5f;
+
     private readonly System.Random arcRandom = new System.Random();
     private readonly List<Number> numbers = new List<Number>();
     private readonly Stack<Number> availableNumbers = new Stack<Number>();
@@ -103,11 +115,23 @@ public sealed class DamageNumberDisplay : MonoBehaviour
 
         TextMeshProUGUI label = number.text;
         label.text = damage.ToString("0", System.Globalization.CultureInfo.InvariantCulture);
-        label.fontSize = (damage < 32f ? 42f : damage < 62f ? 54f : 66f) * 1.25f;
+        label.fontSize = FontSizeFor(damage);
         label.transform.SetAsLastSibling();
         Position(number);
         label.gameObject.SetActive(true);
         numbers.Add(number);
+    }
+
+    private float FontSizeFor(float damage)
+    {
+        float largeThreshold = Mathf.Max(mediumDamageThreshold, largeDamageThreshold);
+        if (damage < mediumDamageThreshold) return smallFontSize;
+        return damage < largeThreshold ? mediumFontSize : largeFontSize;
+    }
+
+    private void OnValidate()
+    {
+        if (largeDamageThreshold < mediumDamageThreshold) largeDamageThreshold = mediumDamageThreshold;
     }
 
     private Number CreateNumber()
@@ -117,6 +141,8 @@ public sealed class DamageNumberDisplay : MonoBehaviour
         label.font = font;
         label.fontStyle = FontStyles.Bold;
         label.alignment = TextAlignmentOptions.Center;
+        // 폭이 넓은 폰트나 큰 피해량에서도 숫자가 두 줄로 나뉘지 않게 합니다.
+        label.textWrappingMode = TextWrappingModes.NoWrap;
         label.raycastTarget = false;
         label.outlineColor = Color.black;
         label.outlineWidth = .375f;

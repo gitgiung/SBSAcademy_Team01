@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: e5f60319879c0be4aaaa2e802e58a6f1
+guid: c68be61d3f3a56e42ade364163c4aa4b
 TrueTypeFontImporter:
   externalObjects: {}
   serializedVersion: 4
@@ -9,7 +9,7 @@ TrueTypeFontImporter:
   characterPadding: 1
   includeFontData: 1
   fontNames:
-  - MD_EuteumM
+  - Press Start 2P
   fallbackFontReferences: []
   customCharacters: 
   fontRenderingMode: 0

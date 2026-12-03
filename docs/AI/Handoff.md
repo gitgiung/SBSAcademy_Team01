@@ -1,5 +1,38 @@
 # 작업 인수인계
 
+## 2026-12-03 MainScene 보스 원형 공격: 폭발 VFX 모으기→폭발과 피해 타이밍 일치
+
+- 요청: 원형 공격 폭발 VFX가 모으다가 터질 때 피해가 들어가게. 기존에는 예고(1.5초)가 다 찬 순간 피해와 함께 Implosion 51프레임(30fps, 1.7초)을 **처음부터** 재생해, 화면상 폭발(섬광 프레임 31)이 피해보다 약 1.03초 늦었다.
+- 프레임 확인: `Assets/Resources/BossAttackVfx/Implosion_00~30`은 에너지가 모이는 구간, `Implosion_31`이 섬광(폭발 시작), 32~50은 확산·소멸이다(이미지 직접 확인).
+- 변경: **피해 시점은 그대로**(예고가 다 찬 순간, 프리팹 값 `phaseTwoAreaDelay` 1.5초)이고 그림을 앞당겼다. `BossController.PerformPhaseTwoAreaAttack`이 예고 중 매 프레임 `BossAttackHitVfx.ShowAreaImplosionCharge(radius, 남은 시간)`를 호출해 남은 시간에 맞는 모으기 프레임(0~30)을 보여 준다. 예고 1.5초 기준으로 시작 0.47초 뒤부터 모으기가 보인다. 피해 순간 `ShowAreaBurst`는 프레임 31(섬광)부터 재생한다. 피해 없이 중단(대상 소실·사망·비활성)되면 `CancelAreaImplosionCharge`로 모으던 그림만 지운다. 등장 연출(보스 숨김→붉은 등장 폭발)과 패턴 순서·피해량·반경은 바꾸지 않았다. 남은 시간 기준이라 일시정지 중에는 그림도 멈춘다.
+- Inspector: `BossAttackHitVfx > Implosion Impact Frame`(기본 31). 예고가 1.03초보다 짧으면 모으기 앞부분이 생략된 채 시작한다. 씬·프리팹은 수정하지 않았다.
+- 이전 기록(12-01)의 "예고 시작 시점 선행 재생", "Implosion_32부터 재생"과는 다르다. 남은 시간에 맞춰 섬광 프레임을 피해 순간에 고정했다.
+- 검증: `RunCompile.ps1` 7개 어셈블리 exit 0(첫 시도에서 테스트의 `LogAssert`가 Assembly-CSharp에서 참조 불가해 컴파일 실패 → 제거 후 통과). 격리 Unity 6000.5.0f1(`%TEMP%\sbs-boss`, Combat/Enemy/Boss 소스 + Implosion 프레임 + 사본 전용 테스트 asmdef)에서 `BossAreaFollowupTests` PlayMode **11/11 통과, 실패·생략 0**(기존 10 + 새 1: 모으기 전 숨김, 남은 31/15/1프레임 → `Implosion_00/16/30`, LateUpdate가 지우지 않음, 피해 순간 `Implosion_31`, 폭발 후 취소 무시, 중단 시 취소). 실제 애니메이터를 거친 BossController 전체 흐름과 원본 MainScene 화면은 미확인이다.
+- 직접 확인: `Tools > Play From Title` 해제 → `MainScene` Play → `Boss Encounter` 메뉴 `다음 보스 즉시 소환` → 보스 HP를 절반 이하로 깎아 원형 패턴 유도. 주황 원이 차오르는 동안 보스 중심에 에너지가 모이고, 원이 다 차는 순간 섬광이 터지며 원 안에 있으면 그때 피해를 받아야 한다. 섬광이 피해보다 늦거나 빠르면 `Implosion Impact Frame` 값을, 그림이 없으면 Console 첫 오류와 `Assets/Resources/BossAttackVfx` 임포트(Sprite)를 확인한다.
+
+## 2026-12-03 MainScene 보스 등장 3초 전 타이머 흔들림
+
+- 요청: 보스 등장 3초 전부터 1초마다 크게 한 번씩 흔들리는 느낌. `EncounterTimerView`에 `보스 등장 직전 흔들림` 항목을 추가했다. 남은 시간 3·2·1초가 되는 순간마다 `Canvas > Timer` 전체(배경+숫자)가 0.4초 동안 감쇠 진동(폭 14px, 12Hz, 가로 위주·세로 0.6배)하고 크기가 최대 115%로 튄 뒤 제자리로 돌아온다. 남은 시간은 진행 시간 기준이라 일시정지·레벨업 팝업 중에는 같은 자세로 멈추고, 보스 등장 순간·비활성화 시 원위치·원래 크기로 복구한다. 위치는 직전 오프셋만 되돌리는 방식이라 다른 레이아웃 코드의 위치 변경을 덮어쓰지 않는다. 깜박임(10초 전)과 함께 동작한다.
+- Inspector: `Boss Shake Lead Seconds`(3, 0이면 끔), `Amplitude`(14), `Duration`(0.4), `Frequency`(12), `Punch Scale`(0.15). **모두 기획 미정의 임시값.** 씬·프리팹은 수정하지 않았다.
+- UI 연출 에셋 조사: `Assets`(Plugins·ThirdParty·2.Resources·Resources·UI), `Packages/manifest.json`, 모든 브랜치 Git 이력에서 DOTween·PrimeTween·LeanTween·Feel(MoreMountains)·UIEffect 등 UI 트윈/연출 에셋을 찾지 못했다. 있는 것은 AllIn1SpriteShader(스프라이트 셰이더 효과), GamePeek(기기 미리보기 도구), Unity Timeline·2D Animation 패키지뿐이다. 그래서 기존 `DamageNumberDisplay`처럼 코드로 구현했다. 새 에셋 도입은 하지 않았다.
+- 검증: `RunCompile.ps1` 7개 어셈블리 exit 0. 격리 Unity 6000.5.0f1(`%TEMP%\sbs-enc`) `BossEncounterScheduleTests` PlayMode **29/29 통과, 실패·생략 0**(직전 28 + 흔들림 1: 3.5초 전 정지, 3·2·1초 박자마다 흔들림과 사이 휴지, 흔들림 중 비활성화 복구, 보스 등장 시 원위치·`timeScale` 1 유지; Lead 0 테스트에 흔들림 꺼짐 추가). 원본 MainScene Play·Android 미확인.
+- 직접 확인: `Tools > Play From Title` 해제 → `MainScene` Play → 팝업 닫기 → `EnemySpawnDirector` 메뉴 `테스트/진행시간 30초 앞으로`로 2:50 근처까지 → 2:57·2:58·2:59에 타이머가 한 번씩 크게 흔들리고 3:00에 제자리로 멈춘다. 너무 크거나 작으면 `Canvas > Timer`의 `Encounter Timer View` 값을 조정한다. 흔들림 후 위치가 어긋나 있으면 Console 첫 오류와 Timer Rect Transform의 Pos(-250,-30)를 확인한다.
+
+## 2026-12-03 MainScene 보스 등장 전 타이머 깜박임 예고(1단계)
+
+- 피드백 "보스 등장 전 미리 알림" 중 사용자가 고른 **1단계만** 구현했다. 경고 배너·경보음·안내 멘트·카메라 연출·스폰 감소는 하지 않았다(미정).
+- `BossEncounterController.SecondsUntilNextBoss`(읽기 전용)를 추가했다. 일반 전투 중이고 다음 회차가 있을 때만 남은 진행 시간이고, 보스전·남은 회차 없음·비활성이면 무한대다.
+- `EncounterTimerView`에 `보스 등장 예고` 항목을 추가했다: `Boss Warning Lead Seconds`(기본 10, 0이면 끔), `Boss Warning Color`(기본 빨강 1,0.23,0.23), `Boss Warning Blink Interval`(기본 0.5). 남은 시간이 Lead 이하가 되면 숫자 색이 경고 색으로 시작해 간격마다 원래 색과 번갈아 바뀌고, 보스 등장 순간 원래 색(씬의 하늘색)으로 돌아온다. **10초·색·간격은 기획 미정의 임시 기본값이다.** 깜박임은 진행 시간 기준이라 일시정지·레벨업 팝업과 보스전 진행 정지 때는 멈춘다. `Time.timeScale`은 바꾸지 않는다.
+- 씬·프리팹은 수정하지 않았다. 새 필드는 MainScene YAML에 없어서 코드 기본값이 적용된다.
+- 검증: `tools/AndroidReadinessValidation/RunCompile.ps1`로 7개 어셈블리 별도 컴파일 exit 0. Unity 6000.5.0f1 격리 프로젝트(`%TEMP%\sbs-enc`, Combat/Enemy/Boss/Encounter 소스 + Encounter 테스트)에서 `BossEncounterScheduleTests` PlayMode **28/28 통과, 실패·생략 0**(기존 26 + 새 2: 예고 전·깜박임 교대·보스전 해제·다음 회차 재예고·비활성 시 색 복구, Lead 0이면 꺼짐). 새 API가 없던 수정 전 코드로는 테스트가 컴파일되지 않아 실패 재현은 따로 하지 않았다. 원본 MainScene Play·Android는 미확인이다.
+- 직접 확인: `Tools > Play From Title` 해제 → `MainScene` → Play → Hierarchy에서 `EnemySpawnDirector` 컴포넌트 메뉴 `테스트/진행시간 30초 앞으로`로 2:50 근처까지 진행(팝업은 닫아 둔다). 2:50부터 타이머 숫자가 빨강↔하늘색으로 0.5초마다 깜박이고, 3:00에 보스가 나오면 하늘색으로 고정돼야 한다. 처치 후 5:50부터 다시 깜박인다. 값은 `Canvas > Timer`의 `Encounter Timer View`에서 바꾼다. 안 깜박이면 Console 첫 오류, Timer의 Encounter 참조, Lead Seconds가 0이 아닌지 확인한다.
+
+## 2026-12-03 타이머 위치 기록 정정과 보스 예고 피드백 검토
+
+- `2026-11-17 MainScene 타이머 배경·TMP 디지털 폰트 적용` 항목의 위치 설명을 실제 MainScene 값(우측 상단 앵커, (-250,-30), 208.5×99)으로 정정했다. 문서만 수정했고 씬·코드 변경, Unity 실행, 테스트는 없다(0개). 미커밋 5개 파일(셰이더 2, URP 전역 설정, EditorBuildSettings, ProjectSettings)은 줄바꿈 표시만 다르고 내용 해시는 HEAD와 같다.
+- 피드백 "3분 보스 등장 전 경보·안내 멘트·등장 연출로 미리 알림"은 **진행(검토 중)**이다. 2026-11-06에 사용자가 "별도 배너·카메라 연출 없이 기존 원형 패턴 등장만"으로 확정한 결정을 바꾸는 사안이라 구현하지 않았다. 예고 시작 시각(등장 몇 초 전), 문구, 경보음 리소스는 미정이다.
+- 직접 확인: `docs/AI/Handoff.md`의 해당 11-17 항목 문장이 위 값과 같은지, MainScene `Canvas > Timer` Inspector의 Rect Transform 값과 일치하는지 본다.
+
 ## 2026-12-02 MainScene 데미지 숫자 크기·기준 피해량 Inspector 조절
 
 - `DamageNumberDisplay`에 `숫자 크기 (피해량 구간별)` 항목을 추가했다. 중간 기준 피해량(기본 32), 큰 기준 피해량(기본 62), 작은·중간·큰 글자 크기(기본 52.5 / 67.5 / 82.5)를 Inspector에서 바꾼다. 기본값은 기존 고정식 `(42/54/66) × 1.25`와 같아 값을 바꾸기 전까지 화면은 그대로다. 큰 기준이 중간 기준보다 작으면 중간 기준으로 맞춘다.
@@ -637,7 +670,7 @@
 
 - 사용자 작업 기준: 앞으로 씬 작업은 **MainScene만** 한다. GiungScene은 무시하고 수정·검증하지 않는다. 로컬 `AGENTS.md`에도 기록했다.
 - 요청: Canvas Timer를 첨부 이미지처럼 표시하고 `2.Resources`의 타이머 배경을 사용한다. Legacy Text를 TMP로 교체하고, 보스 등장 시 안내 문구 대신 03:00·06:00·09:00·12:00·15:00·18:00 숫자를 유지한다.
-- 구현: `MainScene/Canvas/Timer`는 기존 타이머 배경 Sprite(`Assets/2.Resources/UI/실제 사용 UI/Ingame_UI_TImer.png`)의 Image다. 자식 `Digits`는 하늘색 `TextMeshProUGUI`이며 고정 크기 46, 중앙 정렬, 줄바꿈 없음이다. 상단 중앙의 기존 앵커·위치를 유지하고 배경 비율에 맞춰 208.5×99로 설정했다. 배경과 글자는 Raycast Target을 끈다. 기존 Timer·뷰·label fileID와 Boss Encounter 참조는 보존했다. 씬을 전체 재저장하지 않고 Timer 블록만 교체했다. GiungScene 파일은 수정하지 않았다.
+- 구현: `MainScene/Canvas/Timer`는 기존 타이머 배경 Sprite(`Assets/2.Resources/UI/실제 사용 UI/Ingame_UI_TImer.png`)의 Image다. 자식 `Digits`는 하늘색 `TextMeshProUGUI`이며 고정 크기 46, 중앙 정렬, 줄바꿈 없음이다. 앵커·피벗은 **우측 상단**(Anchor 1,1 / Pivot 0.5,1), 위치는 (-250, -30), 크기는 배경 비율에 맞춘 208.5×99, 스케일 1이다. (정정 2026-12-03: 기존 기록의 "상단 중앙의 기존 앵커·위치 유지"는 사실과 달랐다. 커밋 `90c00c05`에서 상단 중앙 앵커(0.5,1)·위치 (50,-30)·600×70·스케일 1.5가 위 값으로 바뀌었다.) 배경과 글자는 Raycast Target을 끈다. 기존 Timer·뷰·label fileID와 Boss Encounter 참조는 보존했다. 씬을 전체 재저장하지 않고 Timer 블록만 교체했다. GiungScene 파일은 수정하지 않았다.
 - 폰트: 제작자 공식 배포 `https://github.com/keshikan/DSEG/releases/tag/v0.46`의 `DSEG7Classic-Regular.ttf`와 `DSEG-LICENSE.txt`를 `Assets/UI/Fonts`에 임포트했다. 이미지와 같은 7세그먼트 형태로 선택했으며, 이미지의 정확한 원본 폰트명으로 확정한 것은 아니다. Unity에서 `DSEG7 Classic Timer SDF.asset`을 생성했다. 512×512 정적 SDF, 숫자 0~9와 콜론 11글자가 포함되어 OS 폰트에 의존하지 않는다. 라이선스는 SIL OFL 1.1이다.
 - 코드: `EncounterTimerView.label`은 `TMP_Text`다. `DisplayChanged`로 기존 진행 시간을 표시하며 보스 안내 문구와 OS 동적 폰트 생성을 제거했다. Encounter 및 테스트 asmdef에 `Unity.TextMeshPro` 참조를 추가했다. 보스 일정·진행 타이머 정지·처치 후 재개는 이미 구현돼 있어 수정하지 않았다. 보스 때문에 `Time.timeScale`을 0으로 설정하지 않는다.
 - 기존 상한: Director의 진행 시간은 18분이 최대다. 3~15분 보스 처치 후 숫자가 재개되고, 마지막 보스 처치 후에도 기존 규칙대로 18:00을 유지한다. 최종 승리 연결이나 게임 진행 시간 연장은 이번 범위에서 변경하지 않았다.

@@ -30,6 +30,8 @@ public sealed class BossAttackHitVfx : MonoBehaviour
     [SerializeField] private Sprite areaBurstSprite;
     [SerializeField] private Color areaBurstColor = Color.red;
     [SerializeField, Min(0.01f)] private float areaBurstDuration = 0.2f;
+    [Tooltip("Implosion 시퀀스에서 폭발 섬광이 시작되는 프레임 번호. 이 프레임이 피해 순간에 보이도록 그 앞 모으기 프레임을 예고 중에 미리 재생합니다.")]
+    [SerializeField, Min(0)] private int implosionImpactFrame = 31;
     [Header("등장 연출 전용 VFX (피해 범위와 무관)")]
     [SerializeField, Min(1f)] private float entranceBurstMinimumSize = 100f;
     [Tooltip("등장 폭발의 확산·페이드 시간(초). 0이면 기존 Area Burst Duration을 사용합니다.")]
@@ -53,6 +55,7 @@ public sealed class BossAttackHitVfx : MonoBehaviour
     private float dashPulseStart;
     private Sprite[] implosionFrames;
     private Coroutine implosionPlayback;
+    private bool areaImplosionCharging;
 
     private void Awake()
     {
@@ -126,12 +129,48 @@ public sealed class BossAttackHitVfx : MonoBehaviour
         if (areaChargeRenderer != null) areaChargeRenderer.enabled = false;
     }
 
+    private bool HasImplosion => implosionFrames != null && implosionFrames.Length > 0;
+    private int ImplosionImpactFrame => HasImplosion ? Mathf.Clamp(implosionImpactFrame, 0, implosionFrames.Length - 1) : 0;
+
+    /// <summary>Implosion의 모으기(폭발 프레임 이전) 구간 길이(초)입니다.</summary>
+    public float AreaImplosionChargeSeconds => ImplosionImpactFrame * ImplosionFrameDuration;
+
+    /// <summary>
+    /// 원형 예고 중 매 프레임 호출합니다. 피해까지 남은 시간에 맞춰 Implosion 모으기 프레임을 보여 주어
+    /// 폭발 프레임이 정확히 피해 순간(ShowAreaBurst)에 오게 합니다. 아직 모으기 시작 전이면 숨깁니다.
+    /// </summary>
+    public void ShowAreaImplosionCharge(float radius, float secondsUntilImpact)
+    {
+        if (!HasImplosion || ImplosionImpactFrame == 0 || !isActiveAndEnabled ||
+            burstRenderer == null || burstMaterial == null) return;
+        int framesBeforeImpact = Mathf.CeilToInt(secondsUntilImpact / ImplosionFrameDuration - 0.0001f);
+        int frame = ImplosionImpactFrame - framesBeforeImpact;
+        if (frame < 0)
+        {
+            CancelAreaImplosionCharge();
+            return;
+        }
+        if (!areaImplosionCharging)
+        {
+            PlaceImplosion(radius);
+            areaImplosionCharging = true;
+        }
+        burstRenderer.sprite = implosionFrames[Mathf.Min(frame, ImplosionImpactFrame - 1)];
+    }
+
+    /// <summary>피해 없이 원형 패턴이 끝났을 때 모으기 중인 그림만 지웁니다. 폭발 재생은 건드리지 않습니다.</summary>
+    public void CancelAreaImplosionCharge()
+    {
+        if (areaImplosionCharging) HideBurst();
+    }
+
     public void ShowAreaBurst(float radius)
     {
         // 2페이즈 원형 타격은 pixelfx explosions/implosion 구운 프레임을 재생한다.
-        if (implosionFrames != null && implosionFrames.Length > 0)
+        // 피해 순간에는 폭발 프레임부터 재생하고, 그 앞 모으기 프레임은 예고 중 ShowAreaImplosionCharge가 보여 준다.
+        if (HasImplosion)
         {
-            PlayImplosion(radius);
+            PlayImplosion(radius, ImplosionImpactFrame);
             return;
         }
         BeginBurst(radius, areaBurstDuration);
@@ -141,6 +180,7 @@ public sealed class BossAttackHitVfx : MonoBehaviour
     {
         if (!isActiveAndEnabled || burstRenderer == null || areaBurstSprite == null || burstMaterial == null) return;
         StopImplosion();
+        areaImplosionCharging = false;
         burstRadius = Mathf.Max(0f, radius);
         activeBurstDuration = Mathf.Max(0.01f, duration);
         burstTimeRemaining = activeBurstDuration;
@@ -168,27 +208,34 @@ public sealed class BossAttackHitVfx : MonoBehaviour
         BeginBurst(size, entranceAreaBurstDuration > 0f ? entranceAreaBurstDuration : areaBurstDuration);
     }
 
-    private void PlayImplosion(float radius)
+    private void PlayImplosion(float radius, int startFrame)
     {
         if (!isActiveAndEnabled || burstRenderer == null || burstMaterial == null) return;
+        PlaceImplosion(radius);
+        areaImplosionCharging = false;
+        int first = Mathf.Clamp(startFrame, 0, implosionFrames.Length - 1);
+        burstRenderer.sprite = implosionFrames[first];
+        implosionPlayback = StartCoroutine(PlayImplosionFrames(first));
+    }
+
+    private void PlaceImplosion(float radius)
+    {
         StopImplosion();
         burstTimeRemaining = 0f;
         burstRadius = Mathf.Max(0f, radius);
-        Sprite first = implosionFrames[0];
-        float spriteDiameter = Mathf.Max(first.bounds.size.x, first.bounds.size.y);
+        Sprite reference = implosionFrames[0];
+        float spriteDiameter = Mathf.Max(reference.bounds.size.x, reference.bounds.size.y);
         burstRenderer.transform.localPosition = Vector3.zero;
         burstRenderer.transform.rotation = Quaternion.identity;
         burstRenderer.transform.localScale = BossAttackHitVfxShape.LocalScale(
             burstRadius / Mathf.Max(0.0001f, spriteDiameter), transform.lossyScale);
         burstRenderer.color = Color.white;
-        burstRenderer.sprite = first;
         burstRenderer.enabled = true;
-        implosionPlayback = StartCoroutine(PlayImplosionFrames());
     }
 
-    private IEnumerator PlayImplosionFrames()
+    private IEnumerator PlayImplosionFrames(int startFrame)
     {
-        for (int i = 0; i < implosionFrames.Length; i++)
+        for (int i = startFrame; i < implosionFrames.Length; i++)
         {
             if (burstRenderer == null) yield break;
             burstRenderer.sprite = implosionFrames[i];
@@ -207,7 +254,7 @@ public sealed class BossAttackHitVfx : MonoBehaviour
 
     private void UpdateBurst()
     {
-        if (implosionPlayback != null) return;
+        if (implosionPlayback != null || areaImplosionCharging) return;
         if (burstRenderer == null || !burstRenderer.enabled) return;
         if (burstTimeRemaining <= 0f)
         {
@@ -229,6 +276,7 @@ public sealed class BossAttackHitVfx : MonoBehaviour
     private void HideBurst()
     {
         StopImplosion();
+        areaImplosionCharging = false;
         burstTimeRemaining = 0f;
         if (burstRenderer != null) burstRenderer.enabled = false;
     }

@@ -34,6 +34,14 @@ public sealed class BossEncounterController : MonoBehaviour
     public EncounterPhase Phase { get; private set; }
     public event System.Action DisplayChanged;
 
+    /// <summary>
+    /// 일반 전투 중 다음 보스 등장까지 남은 진행 시간(초)입니다.
+    /// 보스전 중이거나 남은 회차가 없으면 무한대입니다.
+    /// </summary>
+    public float SecondsUntilNextBoss => isActiveAndEnabled && Phase == EncounterPhase.TimedCombat && HasNextRound
+        ? Mathf.Max(0f, NextAppearTime - ElapsedTime)
+        : float.PositiveInfinity;
+
     private EnemyHealth bossHealth;
     private Transform encounterBoss;
     private Vector3 bossSpawnOffset;

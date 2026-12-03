@@ -124,6 +124,64 @@ public sealed class BossAreaFollowupTests
         Assert.AreEqual(2f, follow.moveSpeed);
     }
 
+    [Test]
+    public void AreaImplosionChargesDuringTelegraphAndExplodesAtDamage()
+    {
+        var go = new GameObject("Implosion Timing Test");
+        go.SetActive(false);
+        go.AddComponent<BossController>();
+        var vfx = go.AddComponent<BossAttackHitVfx>();
+        // 범위 머티리얼이 없으면 Awake가 오류 로그를 남기므로 테스트용 머티리얼을 넣습니다.
+        var rangeMaterial = new Material(Shader.Find("Sprites/Default"));
+        typeof(BossAttackHitVfx).GetField("rangeMaterial", PrivateInstance).SetValue(vfx, rangeMaterial);
+        try
+        {
+            go.SetActive(true);
+            Transform burstTransform = go.transform.Find("Boss Area Burst Test VFX");
+            Assert.IsNotNull(burstTransform, "폭발 렌더러 필요");
+            var burst = burstTransform.GetComponent<SpriteRenderer>();
+            Assert.AreEqual(31f / 30f, vfx.AreaImplosionChargeSeconds, 1e-4f, "폭발 프레임 31 이전이 모으기 구간");
+
+            // 예고 1.5초 중 처음 약 0.47초는 모으기 전이라 그림이 없습니다.
+            vfx.ShowAreaImplosionCharge(4f, 1.5f);
+            Assert.IsFalse(burst.enabled);
+
+            // 피해까지 31프레임 남은 순간 모으기 첫 프레임, 직전에는 폭발 바로 앞 프레임입니다.
+            vfx.ShowAreaImplosionCharge(4f, 31f / 30f);
+            Assert.IsTrue(burst.enabled);
+            Assert.AreEqual("Implosion_00", burst.sprite.name);
+            vfx.ShowAreaImplosionCharge(4f, 0.5f); // 15프레임 남음
+            Assert.AreEqual("Implosion_16", burst.sprite.name);
+            vfx.ShowAreaImplosionCharge(4f, 0.01f);
+            Assert.AreEqual("Implosion_30", burst.sprite.name);
+            vfx.ShowAreaImplosionCharge(4f, -0.02f); // 마지막 프레임이 경계를 넘어도 폭발 전 프레임 유지
+            Assert.AreEqual("Implosion_30", burst.sprite.name);
+
+            // 모으는 동안 매 프레임 갱신(LateUpdate)이 그림을 지우지 않아야 합니다.
+            typeof(BossAttackHitVfx).GetMethod("LateUpdate", PrivateInstance).Invoke(vfx, null);
+            Assert.IsTrue(burst.enabled);
+
+            // 피해 순간(ShowAreaBurst)에는 폭발 섬광 프레임부터 보입니다.
+            vfx.ShowAreaBurst(4f);
+            Assert.IsTrue(burst.enabled);
+            Assert.AreEqual("Implosion_31", burst.sprite.name);
+            vfx.CancelAreaImplosionCharge(); // 폭발 이후 취소 호출은 폭발을 지우지 않습니다.
+            Assert.IsTrue(burst.enabled);
+
+            // 피해 없이 중단되면 모으던 그림만 사라집니다.
+            vfx.Hide();
+            vfx.ShowAreaImplosionCharge(4f, 0.3f);
+            Assert.IsTrue(burst.enabled);
+            vfx.CancelAreaImplosionCharge();
+            Assert.IsFalse(burst.enabled);
+        }
+        finally
+        {
+            Object.DestroyImmediate(go);
+            Object.DestroyImmediate(rangeMaterial);
+        }
+    }
+
     private void CompleteCombo(bool allSwipesResolved)
     {
         var complete = typeof(BossController).GetMethod("CompleteNormalCombo", PrivateInstance);

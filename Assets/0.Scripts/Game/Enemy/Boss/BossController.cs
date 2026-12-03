@@ -410,12 +410,17 @@ public sealed class BossController : MonoBehaviour
             if (hitVfx != null) hitVfx.ShowArea(radius);
             float elapsed = 0f;
             float chargeDuration = Mathf.Max(0f, phaseTwoAreaDelay);
+            // 등장 연출은 별도 등장 폭발을 쓰므로, 일반 원형 공격만 폭발 그림의 모으기를 예고에 맞춰 미리 재생합니다.
+            // 피해 시점(예고가 다 찬 순간)에 폭발 프레임이 오도록 남은 시간 기준으로 프레임을 고릅니다.
+            bool chargeImplosion = hitVfx != null && !entranceRunning;
+            if (chargeImplosion) hitVfx.ShowAreaImplosionCharge(radius, chargeDuration);
             while (elapsed < chargeDuration)
             {
                 if (!CanAttackTarget()) yield break;
                 yield return null;
                 elapsed += Time.deltaTime;
                 if (hitVfx != null) hitVfx.SetAreaChargeProgress(Mathf.Clamp01(elapsed / chargeDuration));
+                if (chargeImplosion) hitVfx.ShowAreaImplosionCharge(radius, chargeDuration - elapsed);
             }
             if (!CanAttackTarget()) yield break;
             if (hitVfx != null) hitVfx.SetAreaChargeProgress(1f);
@@ -425,7 +430,12 @@ public sealed class BossController : MonoBehaviour
         finally
         {
             if (isPhaseEntryArea) health.SetInvulnerable(false);
-            if (hitVfx != null) hitVfx.HideArea();
+            if (hitVfx != null)
+            {
+                // 피해 없이 중단되면 모으던 그림만 지웁니다. 이미 터진 폭발 재생은 그대로 둡니다.
+                hitVfx.CancelAreaImplosionCharge();
+                hitVfx.HideArea();
+            }
             if (wasFollowing && isActiveAndEnabled && CanAttackTarget())
             {
                 follow.SetTarget(target, FollowStoppingDistance);

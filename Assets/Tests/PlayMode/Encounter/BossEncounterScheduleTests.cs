@@ -152,6 +152,163 @@ public sealed class BossEncounterScheduleTests
         Assert.That(label.text, Is.EqualTo("18:00"));
     }
 
+    private static void RefreshView(EncounterTimerView view)
+    {
+        var update = typeof(EncounterTimerView).GetMethod("Update", BindingFlags.NonPublic | BindingFlags.Instance);
+        Assert.That(update, Is.Not.Null, "타이머 뷰의 프레임 갱신 필요");
+        update.Invoke(view, null);
+    }
+
+    [Test]
+    public void TimerBlinksWarningColorOnlyBeforeEachBossAppears()
+    {
+        var encounter = Encounter(Schedule(new[] { 180f, 360f }, new[] { Prefab("Warn A"), Prefab("Warn B") }));
+        var timer = new GameObject("Timer", typeof(RectTransform));
+        timer.SetActive(false);
+        timer.transform.SetParent(root.transform);
+        var view = timer.AddComponent<EncounterTimerView>();
+        var label = timer.AddComponent<TextMeshProUGUI>();
+        Color baseColor = new Color(0.545f, 0.906f, 0.980f, 1f);
+        Color warnColor = Color.red;
+        label.color = baseColor;
+        Set(view, "label", label);
+        Set(view, "encounter", encounter);
+        Set(view, "bossWarningLeadSeconds", 10f);
+        Set(view, "bossWarningColor", warnColor);
+        Set(view, "bossWarningBlinkInterval", 0.5f);
+        timer.SetActive(true);
+
+        director.Tick(169f); // 남은 11초: 예고 전
+        RefreshView(view);
+        Assert.That(encounter.SecondsUntilNextBoss, Is.EqualTo(11f).Within(1e-3f));
+        Assert.That(view.IsBossWarning, Is.False);
+        Assert.That(label.color, Is.EqualTo(baseColor));
+
+        director.Tick(1.2f); // 예고 0.2초째: 경고 색
+        RefreshView(view);
+        Assert.That(view.IsBossWarning, Is.True);
+        Assert.That(label.color, Is.EqualTo(warnColor));
+
+        director.Tick(0.5f); // 0.7초째: 원래 색
+        RefreshView(view);
+        Assert.That(view.IsBossWarning, Is.True);
+        Assert.That(label.color, Is.EqualTo(baseColor));
+
+        director.Tick(0.5f); // 1.2초째: 다시 경고 색
+        RefreshView(view);
+        Assert.That(label.color, Is.EqualTo(warnColor));
+        Assert.That(Time.timeScale, Is.EqualTo(1f), "예고는 전투를 멈추지 않음");
+
+        director.Tick(100f); // 보스 등장: 예고 종료, 원래 색
+        RefreshView(view);
+        Assert.That(encounter.Phase, Is.EqualTo(EncounterPhase.BossFight));
+        Assert.That(float.IsPositiveInfinity(encounter.SecondsUntilNextBoss), Is.True);
+        Assert.That(view.IsBossWarning, Is.False);
+        Assert.That(label.color, Is.EqualTo(baseColor));
+        Assert.That(label.text, Is.EqualTo("03:00"));
+
+        ActiveBoss(encounter).TakeDamage(float.MaxValue);
+        director.Tick(1f); // 처치 후 다음 회차까지 179초: 예고 전
+        RefreshView(view);
+        Assert.That(view.IsBossWarning, Is.False);
+        director.Tick(175f); // 남은 4초: 다음 회차도 예고
+        RefreshView(view);
+        Assert.That(view.IsBossWarning, Is.True);
+
+        timer.SetActive(false); // 비활성화 시 원래 색 복구
+        Assert.That(label.color, Is.EqualTo(baseColor));
+    }
+
+    [Test]
+    public void TimerShakesOncePerSecondInLastThreeSecondsAndRestores()
+    {
+        var encounter = Encounter(Schedule(new[] { 180f }, new[] { Prefab("Shake") }));
+        var timer = new GameObject("Timer", typeof(RectTransform));
+        timer.SetActive(false);
+        timer.transform.SetParent(root.transform);
+        var rect = (RectTransform)timer.transform;
+        Vector2 home = new Vector2(-250f, -30f);
+        rect.anchoredPosition = home;
+        var view = timer.AddComponent<EncounterTimerView>();
+        var label = timer.AddComponent<TextMeshProUGUI>();
+        Set(view, "label", label);
+        Set(view, "encounter", encounter);
+        Set(view, "bossShakeLeadSeconds", 3f);
+        Set(view, "bossShakeAmplitude", 14f);
+        Set(view, "bossShakeDuration", 0.4f);
+        Set(view, "bossShakeFrequency", 12f);
+        Set(view, "bossShakePunchScale", 0.15f);
+        timer.SetActive(true);
+
+        director.Tick(176.5f); // 남은 3.5초: 아직 흔들지 않음
+        RefreshView(view);
+        Assert.That(view.IsBossShaking, Is.False);
+        Assert.That(rect.anchoredPosition, Is.EqualTo(home));
+        Assert.That(rect.localScale, Is.EqualTo(Vector3.one));
+
+        // 남은 3·2·1초 직후 각각 한 번씩 흔들리고, 그 사이에는 제자리입니다.
+        for (int beat = 0; beat < 3; beat++)
+        {
+            director.Tick(beat == 0 ? 0.6f : 0.5f); // 각 박자 0.1초째
+            RefreshView(view);
+            Assert.That(view.IsBossShaking, Is.True, $"{beat + 1}번째 흔들림");
+            Assert.That((rect.anchoredPosition - home).magnitude, Is.GreaterThan(1f));
+            Assert.That(rect.localScale.x, Is.GreaterThan(1.05f));
+            Assert.That(Time.timeScale, Is.EqualTo(1f));
+            if (beat == 2)
+            {
+                // 흔들리는 도중 비활성화되면 즉시 원위치·원래 크기로 복구합니다.
+                timer.SetActive(false);
+                Assert.That((rect.anchoredPosition - home).magnitude, Is.LessThan(1e-3f));
+                Assert.That(rect.localScale, Is.EqualTo(Vector3.one));
+                timer.SetActive(true);
+            }
+
+            director.Tick(0.5f); // 0.6초째: 흔들림 끝
+            RefreshView(view);
+            Assert.That(view.IsBossShaking, Is.False, $"{beat + 1}번째 이후 휴지");
+            Assert.That((rect.anchoredPosition - home).magnitude, Is.LessThan(1e-3f));
+            Assert.That(rect.localScale, Is.EqualTo(Vector3.one));
+        }
+
+        director.Tick(0.2f); // 남은 0.2초: 휴지 구간에서 비활성화해도 원위치 유지
+        RefreshView(view);
+        timer.SetActive(false);
+        Assert.That((rect.anchoredPosition - home).magnitude, Is.LessThan(1e-3f));
+        Assert.That(rect.localScale, Is.EqualTo(Vector3.one));
+        timer.SetActive(true);
+
+        director.Tick(100f); // 보스 등장: 흔들림 없음, 원위치
+        RefreshView(view);
+        Assert.That(encounter.Phase, Is.EqualTo(EncounterPhase.BossFight));
+        Assert.That(view.IsBossShaking, Is.False);
+        Assert.That((rect.anchoredPosition - home).magnitude, Is.LessThan(1e-3f));
+        Assert.That(rect.localScale, Is.EqualTo(Vector3.one));
+    }
+
+    [Test]
+    public void TimerWarningDisabledWhenLeadIsZero()
+    {
+        var encounter = Encounter(Schedule(new[] { 180f }, new[] { Prefab("No warn") }));
+        var timer = new GameObject("Timer", typeof(RectTransform));
+        timer.SetActive(false);
+        timer.transform.SetParent(root.transform);
+        var view = timer.AddComponent<EncounterTimerView>();
+        var label = timer.AddComponent<TextMeshProUGUI>();
+        label.color = Color.white;
+        Set(view, "label", label);
+        Set(view, "encounter", encounter);
+        Set(view, "bossWarningLeadSeconds", 0f);
+        Set(view, "bossShakeLeadSeconds", 0f);
+        timer.SetActive(true);
+        director.Tick(179.1f); // 흔들림 박자 0.1초째에 해당하지만 둘 다 꺼짐
+        RefreshView(view);
+        Assert.That(view.IsBossWarning, Is.False);
+        Assert.That(view.IsBossShaking, Is.False);
+        Assert.That(timer.transform.localScale, Is.EqualTo(Vector3.one));
+        Assert.That(label.color, Is.EqualTo(Color.white));
+    }
+
     [Test]
     public void BoundaryStopsOnlyProgressClockAndUsesAnchorOffset()
     {
